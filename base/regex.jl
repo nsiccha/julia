@@ -83,8 +83,19 @@ function compile(regex::Regex)
             lock(l)
             try
                 if regex.regex == C_NULL
-                    regex.regex = PCRE.compile(regex.pattern, regex.compile_options)
-                    PCRE.jit_compile(regex.regex)
+                    # Other threads read `regex.regex` above without this lock
+                    # and match with it as soon as it is not C_NULL, so store it
+                    # only once PCRE is done with it: JIT-compiled (stored even
+                    # if that throws, as before) and every write PCRE made
+                    # visible first. A reader's loads through the pointer depend
+                    # on it, which orders them after it on every CPU Julia runs on.
+                    re = PCRE.compile(regex.pattern, regex.compile_options)
+                    try
+                        PCRE.jit_compile(re)
+                    finally
+                        Threads.atomic_fence()
+                        regex.regex = re
+                    end
                 end
             finally
                 unlock(l)
