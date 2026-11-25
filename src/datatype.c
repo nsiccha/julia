@@ -700,6 +700,11 @@ static int is_anonfn_typename(char *name)
     return other > &name[1] && is10digit(other[1]);
 }
 
+// The type names of the callable types made in this process (jl_new_datatype),
+// a GC root (gc_mark_roots).
+jl_array_t *jl_callable_typenames JL_GLOBALLY_ROOTED = NULL;
+static jl_mutex_t callable_typenames_lock;
+
 JL_DLLEXPORT jl_datatype_t *jl_new_datatype(
         jl_sym_t *name,
         jl_module_t *module,
@@ -742,6 +747,27 @@ JL_DLLEXPORT jl_datatype_t *jl_new_datatype(
             jl_gc_wb(tn, tn->mt);
             if (jl_svec_len(parameters) == 0 && !abstract)
                 tn->mt->offs = 1;
+            // Keep the type of a callable alive for good. The GC never
+            // follows an object's type, a singleton instance (every named
+            // function, every closure that captures nothing) is permanent
+            // (jl_gc_permobj), and the methods live in this method table,
+            // which only the type and its module refer to. A function defined
+            // in a module that becomes unreachable (a dropped `Module()`)
+            // would otherwise lose its type at the next collection while the
+            // function is still held, and the next call through it crashes.
+            // Julia 1.12 roots it through the global method table (#58131).
+            // The root is a list of its own that only the GC reads, not
+            // jl_global_roots_table: codegen looks every literal up in that
+            // table, and holding every function type made it 17% slower
+            // to compile. Nothing serializes the list: a type that a system
+            // or package image holds is never freed.
+            if (jl_global_roots_table != NULL) {
+                JL_LOCK(&callable_typenames_lock);
+                if (jl_callable_typenames == NULL)
+                    jl_callable_typenames = jl_alloc_vec_any(0);
+                jl_array_ptr_1d_push(jl_callable_typenames, (jl_value_t*)tn);
+                JL_UNLOCK(&callable_typenames_lock);
+            }
         }
         else {
             // Everything else, gets to use the unified table
