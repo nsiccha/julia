@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/julia",
     "ref": "dogfood",
-    "sha": "8d70bf575f988bac90ee39214a5722bbdbe63469"
+    "sha": "6693a416f752056dae443889b936051e0eeb9480"
   },
   "upstream": {
     "repo": "JuliaLang/julia",
     "ref": "release-1.10",
-    "sha": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381"
+    "sha": "bca620d14bfa14d1ad06970a6506009a67f1670f"
   },
-  "prepared_at": "2026-11-21T12:00:28Z",
+  "prepared_at": "2026-11-28T02:05:00Z",
   "problems": [
     {
       "id": "union-split-dispatch",
@@ -63,24 +63,14 @@
           "detail": "The matching 1.10.12 binary selected the expected method in the dispatch probe."
         },
         {
-          "base": "8abe4fff9d331a121742dfd9d9e02d979a124aae",
-          "julia": "1.10.14-DEV.8",
-          "native_build": "Linux x86-64, f33d7363cc03",
-          "tests": [
-            "Union-split method dispatch regression for Julia #52644"
-          ],
-          "result": "passed",
-          "detail": "The rebuilt compiler selected the expected methods in the dispatch probe."
-        },
-        {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Julia #52644 probe and compiler inlining tests"
           ],
           "result": "passed",
-          "detail": "The dispatch regression selected the expected method."
+          "detail": "The dispatch regression selected the expected method, and the compiler inlining tests passed."
         }
       ]
     },
@@ -137,24 +127,14 @@
           "detail": "The LAPACK #826 probe returned the correct eigenvalues."
         },
         {
-          "base": "8abe4fff9d331a121742dfd9d9e02d979a124aae",
-          "julia": "1.10.14-DEV.8",
-          "native_build": "Linux x86-64, f33d7363cc03",
-          "tests": [
-            "Two-by-two SymTridiagonal eigenvalue selection"
-          ],
-          "result": "passed",
-          "detail": "With the prebuilt OpenBLAS artifact, the 2×2 tridiagonal eigenvalue probe returned the expected result."
-        },
-        {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "LAPACK #826 single-index tridiagonal eigensolver check"
           ],
           "result": "passed",
-          "detail": "The negative-trace 2×2 case returned the expected smallest eigenvalue."
+          "detail": "The 2×2 single-index case returned the expected eigenvalue with the prebuilt OpenBLAS artifact."
         }
       ]
     },
@@ -201,24 +181,14 @@
           "detail": "The exit hook completed and the child process exited within the probe’s deadline."
         },
         {
-          "base": "8abe4fff9d331a121742dfd9d9e02d979a124aae",
-          "julia": "1.10.14-DEV.8",
-          "native_build": "Linux x86-64, f33d7363cc03",
-          "tests": [
-            "Waiting exit hook on SIGTERM"
-          ],
-          "result": "passed",
-          "detail": "The waiting exit hook completed after SIGTERM within the probe’s deadline."
-        },
-        {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Julia #51849 shutdown probe and atexit tests"
           ],
           "result": "passed",
-          "detail": "The waiting exit hook completed during signal-driven shutdown."
+          "detail": "The waiting exit hook completed during signal-driven shutdown, and the atexit tests passed 68 of 68."
         }
       ]
     },
@@ -261,24 +231,14 @@
           "detail": "The lock-order check observed cleanup acquire the locks in the expected order."
         },
         {
-          "base": "8abe4fff9d331a121742dfd9d9e02d979a124aae",
-          "julia": "1.10.14-DEV.8",
-          "native_build": "Linux x86-64, f33d7363cc03",
-          "tests": [
-            "Stream lock ordering after an interrupted read"
-          ],
-          "result": "passed",
-          "detail": "The interrupted read acquired the libuv and stream locks in the expected order."
-        },
-        {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Interrupted stream-read probe and read/spawn suites"
           ],
           "result": "passed",
-          "detail": "The interrupted reader completed cleanup, and the read and process tests passed."
+          "detail": "The interrupted reader took the locks in the expected order, and the read and spawn suites passed."
         }
       ]
     },
@@ -321,24 +281,14 @@
           "detail": "Separate checkouts overlapped by 3.05 s. Two environments sharing one source compiled it once. Separate sources in one environment retained distinct cache files."
         },
         {
-          "base": "8abe4fff9d331a121742dfd9d9e02d979a124aae",
-          "julia": "1.10.14-DEV.8",
-          "native_build": "Linux x86-64, f33d7363cc03",
-          "tests": [
-            "Concurrent precompilation with separate and shared package sources"
-          ],
-          "result": "passed",
-          "detail": "All three checks passed. Two checkouts compiled with 3.01 s of overlap, one shared source compiled once, and separate sources kept separate cache files."
-        },
-        {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Concurrent package precompilation in separate checkouts"
           ],
           "result": "passed",
-          "detail": "The three cases passed for parallel checkouts, reuse of one source from two environments and separate cache files for two sources in one environment."
+          "detail": "All three cases passed. Two checkouts compiled with 3.09 s of overlap, one source used from two environments compiled once, and two sources in one environment kept separate cache files."
         }
       ]
     },
@@ -387,24 +337,14 @@
           "detail": "All 10 checks passed, covering concurrent builds, edited dependencies, a disappeared image and retention on filesystems without locking."
         },
         {
-          "base": "8abe4fff9d331a121742dfd9d9e02d979a124aae",
-          "julia": "1.10.14-DEV.8",
-          "native_build": "Linux x86-64, f33d7363cc03",
-          "tests": [
-            "Cache generation retention, eviction and retry"
-          ],
-          "result": "passed",
-          "detail": "All 10 checks passed, covering concurrent builds, edited dependencies, a missing image and retention without filesystem locking."
-        },
-        {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Cache image lifetime regression checks"
           ],
           "result": "passed",
-          "detail": "The checks passed for rebuilds and pruning while an existing session retains its loaded images."
+          "detail": "All 10 checks passed, covering a concurrent rebuild, an edited dependency, a disappeared image and retention without file locking."
         }
       ]
     },
@@ -447,24 +387,14 @@
           "detail": "On x86-64 Linux with 428 stack entries, a deep throw took 79.7 µs as shipped and 577.4 µs after restoring 128 entries in the same process (7.2×)."
         },
         {
-          "base": "8abe4fff9d331a121742dfd9d9e02d979a124aae",
-          "julia": "1.10.14-DEV.8",
-          "native_build": "Linux x86-64, f33d7363cc03",
-          "tests": [
-            "Deep-throw timing with the shipped cache and the 128-entry setting"
-          ],
-          "result": "passed",
-          "detail": "On x86-64 Linux, a throw with 428 stack entries took 107.8 µs with the shipped cache and 676.0 µs after restoring the 128-entry setting in the same process."
-        },
-        {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Deep-throw benchmark with the shipped and default unwind caches"
           ],
           "result": "passed",
-          "detail": "At 428 frames, a throw took 233.2 µs as shipped and 1490.7 µs with the original cache size restored."
+          "detail": "At 428 frames, a throw took 228.3 µs as shipped and 1039.8 µs with the 128-entry default."
         }
       ]
     },
@@ -507,14 +437,14 @@
           "detail": "The macOS binary passed the read-length check on both sides of the signed 32-bit limit."
         },
         {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Linux stream read-length checks"
           ],
           "result": "passed",
-          "detail": "Linux preserved the requested read length. The macOS boundary result was measured separately on the 1.10.12 build."
+          "detail": "Linux preserved the requested read length on both sides of the signed 32-bit boundary. The macOS result above covers the cap itself."
         }
       ]
     },
@@ -557,14 +487,14 @@
           "detail": "Each caller kept its expected callee, both when loaded from source and when restored from an image."
         },
         {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Compare invoke dependencies loaded from source and from an image"
           ],
           "result": "passed",
-          "detail": "Each caller retained its own callee in both modes."
+          "detail": "Each caller kept its own callee in all six runs."
         }
       ]
     },
@@ -607,14 +537,14 @@
           "detail": "The worker exited successfully in 0.9 s after waiting for a lock held for 0.5 s. The watcher check found no pending wait."
         },
         {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Worker acquiring a contended pidfile"
           ],
           "result": "passed",
-          "detail": "The worker finished with no watcher left running."
+          "detail": "The worker finished 1.0 s after a lock held for 0.5 s and left no watcher running."
         }
       ]
     },
@@ -666,14 +596,15 @@
           "detail": "All three static-parameter checks passed on the 1.10.12 build."
         },
         {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
-            "Julia opaque_closure test suite"
+            "Opaque closure checks for enclosing static parameters",
+            "opaque_closure"
           ],
           "result": "passed",
-          "detail": "The suite includes both upstream regression cases for enclosing static parameters."
+          "detail": "All three static-parameter checks passed, and the opaque_closure suite, which includes both upstream regression cases, passed."
         }
       ]
     },
@@ -716,14 +647,14 @@
           "detail": "The large-heap case used ten collections, with no full collections. The configured cap, minimum and invalid-value checks passed."
         },
         {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "Collection-interval checks and Julia gc test suite"
           ],
           "result": "passed",
-          "detail": "The large-heap case completed with ten collections, none full. The configured cap, floor and invalid-value checks passed."
+          "detail": "The large-heap case completed with ten collections, none full. The cap, floor and invalid-value checks passed, as did the gc suite."
         }
       ]
     },
@@ -766,14 +697,144 @@
           "detail": "The platform-specific regression passed in the native build of the original 1.10.12 patch."
         },
         {
-          "base": "86ef4a7b91db76b041ced6b34b6a1ebc7f86e381",
-          "julia": "1.10.14",
-          "native_build": "Linux x86-64, 8d70bf575f98",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
           "tests": [
             "AArch64 JIT unwind-table regression"
           ],
           "result": "not-run",
-          "detail": "This merged build ran on x86-64. The native AArch64 result above covers the original 1.10.12 fix."
+          "detail": "This merged build ran on x86-64, where the check does not apply. The native AArch64 result above covers the fix."
+        }
+      ]
+    },
+    {
+      "id": "regex-first-use-race",
+      "role": "fix",
+      "title": "A regular expression first used by several threads at once can be matched before its JIT compile finishes",
+      "summary": "A Regex stored in a system or package image is compiled on first use. Julia stores the compiled pattern before it JIT-compiles it, and other threads read that pointer without the lock, so a concurrent first use can call PCRE2 on a pattern that pcre2_jit_compile is still writing. On x86-64 such a match only falls back to the interpreter. On AArch64 it can call through a JIT table that is not filled in yet. The fork stores the pointer after the JIT compile.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/32544",
+          "relation": "related"
+        }
+      ],
+      "draft": {
+        "title": "`compile(::Regex)` stores the pattern pointer before JIT-compiling it: data race with `pcre2_jit_compile` on concurrent first use",
+        "body": "`Base.compile(::Regex)` stores the compiled pattern in `regex.regex` first and JIT-compiles it afterwards:\n\nhttps://github.com/JuliaLang/julia/blob/bae7d3922a57809df757809cc0ce5dc45e6da36e/base/regex.jl#L70-L89\n\nBoth steps hold `PCRE_COMPILE_LOCK`, but the check on line 71 does not. A thread that reads `regex.regex` after line 80 has stored it and before line 81 returns skips the lock and calls `pcre2_match` on the pattern while the first thread is still inside `pcre2_jit_compile` on it.\n\nPCRE2 does not allow that. From the MULTITHREADING section of [`pcre2api`](https://github.com/PCRE2Project/pcre2/blob/6f9d7c1373262c541324a16a358785b33ef116cf/doc/pcre2api.3#L634-L640):\n\n> JIT compilation updates a value within the compiled code block, so a thread must gain unique write access to the pointer before calling `pcre2_jit_compile()`.\n\nIn PCRE2 10.49 (what master ships; 10.42 in Julia 1.10 has the same order), `jit_compile` allocates the JIT function table, zeroes it, stores it in `re->executable_jit`, and only then fills in `executable_funcs[mode]` ([pcre2_jit_compile.c#L14255-L14279](https://github.com/PCRE2Project/pcre2/blob/6f9d7c1373262c541324a16a358785b33ef116cf/src/pcre2_jit_compile.c#L14255-L14279)). `pcre2_match` and `pcre2_jit_match` read `re->executable_jit` and call `executable_funcs[index]` when it is not `NULL` ([pcre2_match.c#L7130-L7132](https://github.com/PCRE2Project/pcre2/blob/6f9d7c1373262c541324a16a358785b33ef116cf/src/pcre2_match.c#L7130-L7132), [pcre2_jit_match_inc.h#L126-L181](https://github.com/PCRE2Project/pcre2/blob/6f9d7c1373262c541324a16a358785b33ef116cf/src/pcre2_jit_match_inc.h#L126-L181)). Nothing orders those reads after the writes:\n\n- Where another core sees stores in program order (x86-64), the reader finds no table or an empty slot, and that one call falls back to the interpreter. Harmless in practice.\n- On a weakly ordered CPU (AArch64), the store to `re->executable_jit` may become visible before the `memset` and the slot store. The reader then finds whatever the freshly allocated block held in `executable_funcs[index]` and, if that is not zero, calls it.\n\nEvery `Regex` stored in a system image or a package image is loaded with `regex == C_NULL` and compiled on first use, so this is the path of every `r\"...\"` constant of a precompiled package. (On the nightly below, 3 of the 4 `Regex` globals in `Base` are still uncompiled after startup, and all 5 in `Pkg` after `using Pkg`.) The window is open whenever two threads use such a regex for the first time at about the same moment, for example the first requests of a multithreaded server.\n\n## Reproducer\n\n```julia\n# julia --threads=4 repro.jl\nusing Base: PCRE\nusing Base.Threads: @spawn, nthreads\n\n# A `Regex` in the state a system or package image loads it in:\n# `regex == C_NULL`, compiled on first use.\nfunction lazy_regex()\n    r = Regex(\"a+b\")\n    p = r.regex\n    r.regex = C_NULL\n    PCRE.free_re(p)\n    return r\nend\n\n# What `match`, `occursin`, ... do first. Returns `true` if the pattern this task\n# would now pass to `pcre2_match` has no JIT code yet, i.e. another thread is\n# still inside `pcre2_jit_compile` on it.\nfunction first_use(r)\n    Base.compile(r)\n    return PCRE.info(r.regex, PCRE.INFO_JITSIZE, Csize_t) == 0\nend\n\nfunction main(trials)\n    unfinished = 0\n    for _ in 1:trials\n        r = lazy_regex()\n        tasks = [@spawn first_use(r) for _ in 1:nthreads()]\n        unfinished += count(fetch, tasks)\n    end\n    println(VERSION, \", \", nthreads(), \" threads: \", unfinished, \" of \",\n            trials * nthreads(), \" first uses got a pattern still being JIT-compiled\")\nend\n\nmain(20_000)\n```\n\nOfficial binaries from julialang.org, Linux x86-64:\n\n```\n1.15.0-DEV.996, 4 threads: 49562 of 80000 first uses got a pattern still being JIT-compiled\n1.13.4, 4 threads: 45986 of 80000 first uses got a pattern still being JIT-compiled\n1.10.14, 4 threads: 41041 of 80000 first uses got a pattern still being JIT-compiled\n```\n\nSo when four tasks use a regex for the first time together, more than half of them go on to `pcre2_match` while `pcre2_jit_compile` is still running on the same pattern. The reproducer only counts; it does not match.\n\n## What I have and have not seen\n\n- Seen: the counts above, on every build I tried.\n- Not seen: a wrong match or a crash from this reproducer.\n- What made me read this code was one crash on AArch64 Linux, in Julia 1.10.12 built from source with backports that touch neither `base/regex.jl` nor PCRE2. An HTTP server process with 4 default and 2 interactive threads died in `exit(0)` right after serving its first requests, in 1 of 18 runs of the same script (paths trimmed):\n\n  ```\n  signal (11.2): Segmentation fault\n  unknown function (ip: 0xfa1b2c0000d0)\n  pcre2_match_8 at .../lib/julia/libpcre2-8.so (unknown line)\n  ```\n\n  That is `pcre2_match` calling an address in the malloc heap (mapped, not executable). It is not the exit-time free of #57817: 1.10.12 has the finalizer guard that fixed that. I could not reproduce it. On the same machine (Apple silicon, Linux VM), 600,000 concurrent first-use trials, with about 2 million matches made inside the window, gave no crash and no wrong result, and 13 million reads of freshly published JIT tables found none uninitialised. So I cannot say this race caused that crash, only that it is a way for a match to jump through uninitialised heap memory on AArch64, and the only one I found.\n\n## Possible fix\n\nCompile and JIT-compile into a local, and store the pointer last:\n\n```diff\n                 if regex.regex == C_NULL\n-                    regex.regex = PCRE.compile(regex.pattern, regex.compile_options)\n-                    PCRE.jit_compile(regex.regex)\n+                    re = PCRE.compile(regex.pattern, regex.compile_options)\n+                    try\n+                        PCRE.jit_compile(re)\n+                    finally\n+                        Threads.atomic_fence()\n+                        regex.regex = re\n+                    end\n                 end\n```\n\n- The `finally` keeps today's behaviour when `jit_compile` throws: the pattern stays stored.\n- The fence is for weakly ordered CPUs. It makes PCRE2's writes visible before the pointer, and a reader's loads through the pointer come after its load of the pointer. Declaring the field `@atomic` and storing it with `:release` would say the same, but then every read of `regex.regex` has to change.\n- The branch above it, taken before `PCRE_COMPILE_LOCK` exists, runs without other threads and can stay as it is.\n\nWith this function evaluated into `Base`, the reproducer prints `0 of 80000` on all three builds.\n\n## Related\n\n- #32544 added the lock in 2019; the store was already ahead of the JIT compile inside it.\n- #57817 (fixed on 1.11 by #57834) is about freeing a regex during exit, which is a different problem.\n\n```\nJulia Version 1.15.0-DEV.996\nBuild Info:\n  Official https://julialang.org release\n  Commit bae7d3922a5 (2026-11-25 06:28 UTC)\n  GC: Built with stock GC\nPlatform Info:\n  OS: Linux (x86_64-unknown-linux-gnu)\n  CPU: 32 × AMD Ryzen 9 9950X 16-Core Processor (znver5)\n  WORD_SIZE: 64\n  LLVM: libLLVM-23.1.4 (ORCJIT, znver5)\nThreads: 4 default, 1 interactive, 4 GC (on 32 virtual cores)\n```\n\n---\n*Written with Claude Code (model Claude Fable 5.2). Claude Code also read the sources and ran everything quoted here; the outputs are pasted from those runs.*\n",
+        "prepared_at": "2026-11-25T09:34:09Z"
+      },
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "fd5ade93bcff73a0d4c6214c9a624052c7e5919b",
+            "title": "Store a lazily compiled Regex only once PCRE has JIT-compiled it, after a fence, so a thread matching it without the lock never calls through an unfilled JIT table",
+            "original": [
+              "fd5ade93bcff73a0d4c6214c9a624052c7e5919b"
+            ]
+          }
+        ],
+        "why_together": "The single commit changes only compile(::Regex). It compiles and JIT-compiles the pattern into a local and stores the pointer last, after a memory fence, still under the compile lock. Julia master and 1.13 have the same order as 1.10."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "Linux x86-64, fd5ade93bcff",
+          "tests": [
+            "Concurrent first use of lazily compiled regexes on four threads",
+            "regex"
+          ],
+          "result": "passed",
+          "detail": "No match ran on a pattern published before its JIT code existed, on the x86-64 Linux, AArch64 Linux and macOS builds of this commit. Julia's regex tests passed 165 of 165. Without the fix the same check counted 41,988 of 60,000 first uses on x86-64."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
+          "tests": [
+            "Concurrent first use of lazily compiled regexes on four threads",
+            "regex"
+          ],
+          "result": "passed",
+          "detail": "In 20,000 trials on four threads no match saw a published pattern without its JIT code, and the regex suite passed."
+        }
+      ]
+    },
+    {
+      "id": "callable-type-lifetime",
+      "role": "fix",
+      "title": "A function can lose its type once the module that defined it is unreachable",
+      "summary": "On Julia 1.10 and 1.11, until a function or closure is first called, only the module that defined it keeps its type and methods alive. If that module becomes unreachable first, a collection frees them while the function is still held, and the next call ends the process with a segmentation fault in jl_object_id__cold. Julia 1.12 keeps every method in one global table and is not affected. The fork roots each callable type when it is created.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/58131",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/48711",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/56981",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/52200",
+          "relation": "related"
+        }
+      ],
+      "draft": {
+        "title": "A function whose defining module is unreachable loses its type at the next GC on 1.10 and 1.11 (segfault in `jl_object_id__cold`)",
+        "body": "On Julia 1.10 and 1.11 a function can outlive its own type. When the module that defined a function becomes unreachable, the next collection frees the function's type and its method table, even though the function itself is still referenced. The next call through it segfaults. Julia 1.12 and later are not affected.\n\n## Reproducer\n\n```julia\n# julia repro.jl\nfunction make()\n    m = Module(:Scratch)              # a module nothing else refers to\n    Core.eval(m, :(f(x) = x + 1))\n    return getfield(m, :f)            # keep the function, drop the module\nend\n\ng = make()\nGC.gc(); GC.gc()\nprintln(VERSION, \": g(1) = \", g(1))\n```\n\nOfficial binaries from julialang.org on Linux x86-64, three runs each:\n\n| Julia | Result |\n| --- | --- |\n| 1.10.14 | segmentation fault, 3 of 3 |\n| 1.11.9 | segmentation fault, 3 of 3 |\n| 1.12.7 | `g(1) = 2`, 3 of 3 |\n| 1.13.4 | `g(1) = 2`, 3 of 3 |\n\nOn 1.10.14 (build paths shortened):\n\n```\nsignal 11 (1): Segmentation fault\nin expression starting at repro.jl:10\njl_object_id__cold at src/builtins.c:455\ntype_hash at src/jltypes.c:1584\ntypekey_hash at src/jltypes.c:1614\njl_precompute_memoized_dt at src/jltypes.c:1694\ninst_datatype_inner at src/jltypes.c:2141\njl_inst_arg_tuple_type at src/jltypes.c:2243\narg_type_tuple at src/gf.c:2234 [inlined]\njl_lookup_generic_ at src/gf.c:3025 [inlined]\nijl_apply_generic at src/gf.c:3077\n```\n\nOn 1.11.9 the same call dies in `jl_object_id__cold` too, reached through `jl_as_global_root` from `inst_datatype_inner`.\n\nThree things about when it happens:\n\n- The explicit `GC.gc()` only makes it deterministic. With the two calls replaced by a loop that allocates three million small tuples, both versions crash the same way.\n- One call before the collection hides it: with `g(1)` inserted before `GC.gc()`, both versions print `g(1) = 2`. So a program crashes or passes depending on whether a collection happens to run between dropping the module and the first call.\n- It is not specific to named functions. A function without methods (`function f end`), a closure (`y -> y + 1`) and a closure over another function (`let h = abs; y -> h(y) + 1; end`), each created in a module that is then dropped, all fail on 1.10.14 and 1.11.9 and work on 1.12.7. Values of struct types defined in such a module are fine.\n\nThe usual way to get here is test code that evaluates helper definitions into a fresh `Module()` and keeps only a function from it.\n\n## Cause\n\nRead on `release-1.10`; 1.11 has the same structure.\n\n- `jl_new_datatype` gives each callable type (a function, a builtin, a compiler-generated closure) a method table of its own. Only the type's name and the defining module refer to it: [datatype.c#L738-L745](https://github.com/JuliaLang/julia/blob/bca620d14bfa14d1ad06970a6506009a67f1670f/src/datatype.c#L738-L745).\n- The instance of a singleton type, which every named function and every closure without captures is, is allocated by `jl_gc_permobj`: [datatype.c#L330-L337](https://github.com/JuliaLang/julia/blob/bca620d14bfa14d1ad06970a6506009a67f1670f/src/datatype.c#L330-L337). That is permanent memory, created already marked, which the collector neither frees nor scans.\n- Marking an object does not mark its type: [`gc_mark_outrefs`](https://github.com/JuliaLang/julia/blob/bca620d14bfa14d1ad06970a6506009a67f1670f/src/gc.c#L2381-L2400) reads the tag only to find the object's fields.\n\nSo holding `g` keeps neither `typeof(g)` nor its methods alive. Until something else refers to the type (a dispatch cache entry after the first call, for example), the module's binding is the only path to it. Once the module is unreachable, a collection frees the type name, the type, the method table and the methods, and `g` is left with a tag that points into freed memory. The next call builds the argument tuple type from that tag and reads it.\n\nSince #58131 (1.12) all methods live in one global method table, which keeps every function's type reachable. That is why 1.12 and later pass.\n\n## Possible fix for 1.10 and 1.11\n\n#58131 is not something to backport. A small change with the same effect is to root the type name of each callable type when `jl_new_datatype` creates it, in a list that `gc_mark_roots` marks:\n\n```diff\n--- a/src/datatype.c\n+++ b/src/datatype.c\n@@ jl_new_datatype\n             tn->mt = jl_new_method_table(name, module);\n             jl_gc_wb(tn, tn->mt);\n             if (jl_svec_len(parameters) == 0 && !abstract)\n                 tn->mt->offs = 1;\n+            if (jl_global_roots_table != NULL) {   // not during bootstrap\n+                JL_LOCK(&callable_typenames_lock);\n+                if (jl_callable_typenames == NULL)\n+                    jl_callable_typenames = jl_alloc_vec_any(0);\n+                jl_array_ptr_1d_push(jl_callable_typenames, (jl_value_t*)tn);\n+                JL_UNLOCK(&callable_typenames_lock);\n+            }\n--- a/src/gc.c\n+++ b/src/gc.c\n@@ gc_mark_roots\n     gc_try_claim_and_push(mq, jl_global_roots_table, NULL);\n+    gc_try_claim_and_push(mq, jl_callable_typenames, NULL);\n```\n\nThe diff leaves out the two declarations. The whole change is one commit, written on `v1.10.12`: https://github.com/nsiccha/julia/commit/0b148becb0093083ecf69c177ac5c5031eadcfb3\n\n- The type name reaches the type, its instantiations (parametric closures), the method table and the module, so all of them stay alive. A module that defined a function is then never freed, as on 1.12.\n- The list is not serialized. A type held by a system or package image is never freed, so only types created in the running process need it.\n- Adding the type names to `jl_global_roots_table` with `jl_as_global_root` instead also fixes the crash, but that table is also what code generation looks literals up in. With every function type of Base and the standard libraries in it, compiling was 17% slower in my measurements, so I used a separate list.\n\nWith this change, a build of `v1.10.12` prints `g(1) = 2` for the reproducer and for its allocation-loop variant, and the three other cases work. A build of `release-1.10` at `bca620d14bf` with the change passes the same four cases and Julia's `core`, `worlds`, `reflection` and `gc` tests. Both builds also carry other backports.\n\n## Related\n\n- #58131 removes the per-function method tables in 1.12.\n- #48711 is the opposite complaint: anonymous modules with method definitions that are never collected.\n- #56981 (1.10.5) and #52200 (1.10.0-rc1) show the 1.10 trace above, from `jl_lookup_generic_` down to `jl_object_id__cold`, and were closed without a reproducer. I cannot tell whether they had this cause.\n\n```\nJulia Version 1.10.14\nCommit 86ef4a7b91d (2026-11-20 19:17 UTC)\nBuild Info:\n  Official https://julialang.org/ release\nPlatform Info:\n  OS: Linux (x86_64-linux-gnu)\n  CPU: 32 × AMD Ryzen 9 9950X 16-Core Processor\n  WORD_SIZE: 64\n  LIBM: libopenlibm\n  LLVM: libLLVM-15.0.7 (ORCJIT, generic)\nThreads: 1 default, 0 interactive, 1 GC (on 32 virtual cores)\n```\n\n---\n*Written with Claude Code (model Claude Fable 5.2). Claude Code also read the sources and ran everything quoted here; the outputs are pasted from those runs.*\n",
+        "prepared_at": "2026-11-28T02:05:00Z"
+      },
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "0b148becb0093083ecf69c177ac5c5031eadcfb3",
+            "title": "Root the type name of every function and closure type when it is created, so a function whose defining module became unreachable keeps its type and methods (Julia 1.12 keeps them through its global method table, #58131)",
+            "original": [
+              "0b148becb0093083ecf69c177ac5c5031eadcfb3"
+            ]
+          }
+        ],
+        "why_together": "The single commit adds a list of callable type names that the collector marks as roots, and appends to it where jl_new_datatype creates a type with a method table of its own. The list is not serialized, because a type held by a system or package image is never freed."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "Linux x86-64, 0b148becb009",
+          "tests": [
+            "A function, a zero-method function and two closures from a dropped module, each used after full collections",
+            "core",
+            "worlds",
+            "reflection"
+          ],
+          "result": "passed",
+          "detail": "All four cases passed, and Julia's core, worlds and reflection tests reported 8,446,644 passes and no failure. The native AArch64 Linux build of this commit passed the same checks. Official Julia 1.10.14 and 1.11.9 fail all four cases."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 6693a416f752",
+          "tests": [
+            "A function, a zero-method function and two closures from a dropped module, each used after full collections",
+            "core",
+            "worlds",
+            "reflection"
+          ],
+          "result": "passed",
+          "detail": "All four cases passed. The core, worlds, reflection and gc suites passed in a run of eight suites with 8,451,007 passes and no failure."
         }
       ]
     }
