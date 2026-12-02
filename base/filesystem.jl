@@ -248,9 +248,17 @@ end
 
 function unsafe_write(f::File, buf::Ptr{UInt8}, len::UInt, offset::Int64=Int64(-1))
     check_open(f)
-    err = ccall(:jl_fs_write, Int32, (OS_HANDLE, Ptr{UInt8}, Csize_t, Int64),
-                f.handle, buf, len, offset)
-    uv_error("write", err)
+    written = UInt(0)
+    while written < len
+        # jl_fs_write returns an Int32 count; request only representable chunks.
+        n = min(len - written, UInt(typemax(Int32)))
+        nw = ccall(:jl_fs_write, Int32, (OS_HANDLE, Ptr{UInt8}, Csize_t, Int64),
+                   f.handle, buf + written, n, offset)
+        uv_error("write", nw)
+        nw == 0 && uv_error("write", Base.UV_EIO)
+        written += UInt(nw)
+        offset == -1 || (offset += nw)
+    end
     return len
 end
 

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -482,14 +483,30 @@ JL_DLLEXPORT int jl_fs_access(char *path, int mode)
 JL_DLLEXPORT int jl_fs_write(uv_os_fd_t handle, const char *data, size_t len,
                              int64_t offset) JL_NOTSAFEPOINT
 {
+    // The exported ABI returns int, so a successful count must fit in it.
+    if (len > INT_MAX)
+        len = INT_MAX;
     jl_task_t *ct = jl_get_current_task();
-    // TODO: fix this cheating
-    if (jl_get_safe_restore() || ct == NULL || jl_atomic_load_relaxed(&ct->tid) != 0)
+    // Keep the fallback usable without a Julia task or during safe restore.
+    if (jl_get_safe_restore() || ct == NULL || jl_atomic_load_relaxed(&ct->tid) != 0) {
 #ifdef _OS_WINDOWS_
-        return WriteFile(handle, data, len, NULL, NULL);
+        DWORD written;
+        OVERLAPPED overlapped = {0};
+        if (offset < -1)
+            return UV_EINVAL;
+        overlapped.Offset = (DWORD)offset;
+        overlapped.OffsetHigh = (DWORD)((uint64_t)offset >> 32);
+        if (!WriteFile(handle, data, (DWORD)len, &written, offset == -1 ? NULL : &overlapped))
+            return uv_translate_sys_error(GetLastError());
+        return (int)written;
 #else
-        return write(handle, data, len);
+        ssize_t written;
+        do {
+            written = offset == -1 ? write(handle, data, len) : pwrite(handle, data, len, offset);
+        } while (written == -1 && errno == EINTR);
+        return written == -1 ? uv_translate_sys_error(errno) : (int)written;
 #endif
+    }
     uv_fs_t req;
     uv_buf_t buf[1];
     buf[0].base = (char*)data;
