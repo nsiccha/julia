@@ -4,6 +4,7 @@
 #include "julia.h"
 #include "julia_gcext.h"
 #include "julia_assert.h"
+#include <ctype.h>
 #ifdef __GLIBC__
 #include <malloc.h> // for malloc_trim
 #endif
@@ -3677,8 +3678,12 @@ void jl_gc_init(void)
     if (max_interval_mb != NULL && max_interval_mb[0] != '\0') {
         char *end = NULL;
         errno = 0;
-        unsigned long long mb = strtoull(max_interval_mb, &end, 10);
-        if (errno != 0 || end == max_interval_mb || *end != '\0' || mb == 0 ||
+        const char *number = max_interval_mb;
+        while (isspace((unsigned char)*number))
+            number++;
+        // strtoull accepts negative inputs and negates them as unsigned values.
+        unsigned long long mb = *number == '-' ? 0 : strtoull(number, &end, 10);
+        if (errno != 0 || mb == 0 || end == number || *end != '\0' ||
             mb > (SIZE_MAX >> 21)) {
             jl_safe_printf("WARNING: ignoring JULIA_KB_GC_MAX_INTERVAL_MB=%s: "
                            "expected a positive whole number of megabytes\n",
