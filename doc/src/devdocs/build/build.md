@@ -168,6 +168,15 @@ Building Julia requires that the following software be installed:
 - **[powershell]** (>= 3.0)     — necessary only on Windows.
 - **[which]**                   — needed for checking build dependencies.
 
+On the dogfood branch, the prebuilt OpenBLAS 0.3.34+1 library includes the
+LAPACK correction for single-index eigenvalue selection in 2×2 tridiagonal
+matrices. Its artifacts use libgfortran5. The default BinaryBuilder selection
+uses that ABI and its matching CompilerSupportLibraries runtime, including
+when building with GCC 7 and no Fortran compiler. The C/C++ compiler minimum
+above remains unchanged. Explicit ABI overrides must match available artifacts.
+Building Fortran dependencies from source still requires a Fortran compiler;
+the separate OpenBLAS source pin is not updated by this binary-artifact fix.
+
 On Debian-based distributions (e.g. Ubuntu), you can easily install them with `apt-get`:
 ```
 sudo apt-get install build-essential libatomic1 python gfortran perl wget m4 cmake pkg-config curl
