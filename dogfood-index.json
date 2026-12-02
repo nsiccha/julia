@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/julia",
     "ref": "dogfood",
-    "sha": "6693a416f752056dae443889b936051e0eeb9480"
+    "sha": "6356e99f02d99472e573b28305ec9de82924fd8c"
   },
   "upstream": {
     "repo": "JuliaLang/julia",
     "ref": "release-1.10",
     "sha": "bca620d14bfa14d1ad06970a6506009a67f1670f"
   },
-  "prepared_at": "2026-11-28T02:05:00Z",
+  "prepared_at": "2026-12-02T19:34:20.530324+00:00",
   "problems": [
     {
       "id": "union-split-dispatch",
@@ -103,16 +103,23 @@
             "original": [
               "b2ee2bf0a6d09420fe612eee06803c88d335fca5"
             ]
+          },
+          {
+            "sha": "bcca24195f2e5085b5d23fdbf336e0544e757475",
+            "title": "Keep the prebuilt Fortran ABI independent of the C compiler",
+            "original": [
+              "bcca24195f2e5085b5d23fdbf336e0544e757475"
+            ]
           }
         ],
-        "why_together": "The OpenBLAS_jll version and artifact checksums must agree for the build to download and verify the binary."
+        "why_together": "The OpenBLAS_jll version and artifact checksums must agree for the build to download and verify the binary. The follow-up keeps the default prebuilt ABI at libgfortran5 even with GCC 7 and no Fortran compiler; inferring ABI 4 from GCC 7 selected an artifact this release does not provide."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Prebuilt OpenBLAS",
           "build": "OpenBLAS_jll 0.3.34+1",
-          "why": "This commit updates the BinaryBuilder artifact used by the Julia build. Compiling OpenBLAS from source still uses the separate source pin."
+          "why": "This commit updates the BinaryBuilder artifact used by the Julia build. Compiling OpenBLAS from source still uses the separate source pin. Prebuilt OpenBLAS and CompilerSupportLibraries use matching libgfortran5 artifacts. Explicit ABI overrides require available artifacts; the GCC 7.1 C/C++ minimum is retained."
         }
       ],
       "validation": [
@@ -135,6 +142,25 @@
           ],
           "result": "passed",
           "detail": "The 2×2 single-index case returned the expected eigenvalue with the prebuilt OpenBLAS artifact."
+        },
+        {
+          "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
+          "bounds": "Bounded source checks only; no Julia build or numerical workload",
+          "tests": [
+            "Full dependency Makefile queries for GCC 7 and 8, each with a present or absent Fortran compiler",
+            "HTTP HEAD controls: old ABI 4 artifact 200, new ABI 4 404, new ABI 5 and matching runtime 200"
+          ],
+          "result": "passed",
+          "detail": "Four controlled compiler-probe configurations pass. GCC 7 with a working Fortran compiler already selected ABI 5 before this repair; the changed case is GCC 7 without Fortran. SuiteSparse uses an ABI-independent archive. Compiler versions were probe inputs, not native GCC 7 builds.",
+          "evidence": "https://github.com/nsiccha/julia/blob/6356e99f02d99472e573b28305ec9de82924fd8c/contrib/test_kb_boundaries.py"
+        },
+        {
+          "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
+          "tests": [
+            "Native Julia build and affected integration checks on the repaired source"
+          ],
+          "result": "not-run",
+          "detail": "Source preparation campaign only. Earlier native validation above applies to its named revisions; no Julia rebuild, installation, fleet rollout, numerical run or broad suite was performed for this follow-up."
         }
       ]
     },
@@ -612,7 +638,7 @@
       "id": "gc-large-heap-interval",
       "role": "fix",
       "title": "Julia 1.10 collects much more frequently after the live heap exceeds roughly 2.3 GiB",
-      "summary": "A Julia 1.10 process can spend more time in GC when the same allocation workload retains a slightly larger heap. The collector falls back to its small default interval once half the live size exceeds its maximum interval.",
+      "summary": "A Julia 1.10 process can spend more time in GC when the same allocation workload retains a slightly larger heap. The collector falls back to its small default interval once half the live size exceeds its maximum interval. JULIA_KB_GC_MAX_INTERVAL_MB accepts a positive whole number of MiB, preserves the minimum interval, and warns and retains the default for invalid values, including negative values after leading whitespace.",
       "repairs": [],
       "upstream_refs": [],
       "draft": {
@@ -629,9 +655,16 @@
             "original": [
               "33d23865e8fba9ceea27e478213a30f998cceaa6"
             ]
+          },
+          {
+            "sha": "42f3a30a4974db095f606a20d67a0d650f540353",
+            "title": "Reject negative GC interval caps before unsigned conversion",
+            "original": [
+              "42f3a30a4974db095f606a20d67a0d650f540353"
+            ]
           }
         ],
-        "why_together": "The commit clamps the interval at its maximum and allows a process to lower the cap to fit its available memory. Julia 1.11 uses different heuristics."
+        "why_together": "The commit clamps the interval at its maximum and allows a process to lower the cap to fit its available memory. Julia 1.11 uses different heuristics. The follow-up rejects lexical negatives before unsigned conversion, including values that would wrap to a small positive integer."
       },
       "depends_on": [],
       "requires": [],
@@ -655,6 +688,24 @@
           ],
           "result": "passed",
           "detail": "The large-heap case completed with ten collections, none full. The cap, floor and invalid-value checks passed, as did the gc suite."
+        },
+        {
+          "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
+          "bounds": "Bounded source checks only; no Julia build or numerical workload",
+          "tests": [
+            "64 cases executing the extracted C initialization block with native 64-bit arithmetic and both 32-bit and 64-bit SIZE_MAX range limits"
+          ],
+          "result": "passed",
+          "detail": "Positive values, plus signs, leading whitespace, the minimum clamp, range limits and invalid strings pass. Both reported negative counterexamples and every C whitespace prefix warn and retain the default. The baseline reproduces their unsigned wraparound. The 32-bit check models only its range guard; it is not a native 32-bit Julia build.",
+          "evidence": "https://github.com/nsiccha/julia/blob/6356e99f02d99472e573b28305ec9de82924fd8c/contrib/test_kb_boundaries.py"
+        },
+        {
+          "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
+          "tests": [
+            "Native Julia build and affected integration checks on the repaired source"
+          ],
+          "result": "not-run",
+          "detail": "Source preparation campaign only. Earlier native validation above applies to its named revisions; no Julia rebuild, installation, fleet rollout, numerical run or broad suite was performed for this follow-up."
         }
       ]
     },
