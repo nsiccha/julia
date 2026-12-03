@@ -33,6 +33,9 @@
 #include <llvm/Object/SymbolSize.h>
 
 using namespace llvm;
+#if JL_LLVM_VERSION >= 150000
+std::unique_ptr<jitlink::JITLinkMemoryManager> createJuliaJITLinkMemoryManager();
+#endif
 
 #include "llvm-codegen-shared.h"
 #include "jitlayers.h"
@@ -967,13 +970,14 @@ public:
 #pragma clang diagnostic ignored "-Wunused-function"
 #endif
 
-// TODO: Port our memory management optimisations to JITLink instead of using the
-// default InProcessMemoryManager.
+// Keep sanitizers on LLVM's allocator, as for the RTDyld path.
 std::unique_ptr<jitlink::JITLinkMemoryManager> createJITLinkMemoryManager() {
 #if JL_LLVM_VERSION < 150000
     return cantFail(jitlink::InProcessMemoryManager::Create());
-#else
+#elif defined(HAS_SANITIZER)
     return cantFail(orc::MapperJITLinkMemoryManager::CreateWithMapper<orc::InProcessMemoryMapper>());
+#else
+    return createJuliaJITLinkMemoryManager();
 #endif
 }
 
