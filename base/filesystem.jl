@@ -113,7 +113,7 @@ function open(path::AbstractString, flags::Integer, mode::Integer=0)
     req = Libc.malloc(_sizeof_uv_fs)
     local handle
     try
-        ret = ccall(:uv_fs_open, Int32,
+        ret = ccall(:jl_uv_fs_open_gcsafe, Int32,
                     (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Int32, Int32, Ptr{Cvoid}),
                     C_NULL, req, path, flags, mode, C_NULL)
         handle = ccall(:uv_fs_get_result, Cssize_t, (Ptr{Cvoid},), req)
@@ -136,7 +136,7 @@ end
 function close(f::File)
     if isopen(f)
         f.open = false
-        err = ccall(:jl_fs_close, Int32, (OS_HANDLE,), f.handle)
+        err = ccall(:jl_fs_close_gcsafe, Int32, (OS_HANDLE,), f.handle)
         f.handle = INVALID_OS_HANDLE
         uv_error("close", err)
     end
@@ -235,7 +235,7 @@ function sendfile(dst::File, src::File, src_offset::Int64, bytes::Int)
     check_open(dst)
     check_open(src)
     while true
-        result = ccall(:jl_fs_sendfile, Int32, (OS_HANDLE, OS_HANDLE, Int64, Csize_t),
+        result = ccall(:jl_fs_sendfile_gcsafe, Int32, (OS_HANDLE, OS_HANDLE, Int64, Csize_t),
                        src.handle, dst.handle, src_offset, bytes)
         uv_error("sendfile", result)
         nsent = result
@@ -252,7 +252,7 @@ function unsafe_write(f::File, buf::Ptr{UInt8}, len::UInt, offset::Int64=Int64(-
     while written < len
         # jl_fs_write returns an Int32 count; request only representable chunks.
         n = min(len - written, UInt(typemax(Int32)))
-        nw = ccall(:jl_fs_write, Int32, (OS_HANDLE, Ptr{UInt8}, Csize_t, Int64),
+        nw = ccall(:jl_fs_write_gcsafe, Int32, (OS_HANDLE, Ptr{UInt8}, Csize_t, Int64),
                    f.handle, buf + written, n, offset)
         uv_error("write", nw)
         nw == 0 && uv_error("write", Base.UV_EIO)
@@ -267,7 +267,7 @@ write(f::File, c::UInt8) = write(f, Ref{UInt8}(c))
 function truncate(f::File, n::Integer)
     check_open(f)
     req = Libc.malloc(_sizeof_uv_fs)
-    err = ccall(:uv_fs_ftruncate, Int32,
+    err = ccall(:jl_uv_fs_ftruncate_gcsafe, Int32,
                 (Ptr{Cvoid}, Ptr{Cvoid}, OS_HANDLE, Int64, Ptr{Cvoid}),
                 C_NULL, req, f.handle, n, C_NULL)
     Libc.free(req)
@@ -278,7 +278,7 @@ end
 function futime(f::File, atime::Float64, mtime::Float64)
     check_open(f)
     req = Libc.malloc(_sizeof_uv_fs)
-    err = ccall(:uv_fs_futime, Int32,
+    err = ccall(:jl_uv_fs_futime_gcsafe, Int32,
                 (Ptr{Cvoid}, Ptr{Cvoid}, OS_HANDLE, Float64, Float64, Ptr{Cvoid}),
                 C_NULL, req, f.handle, atime, mtime, C_NULL)
     Libc.free(req)
@@ -288,7 +288,7 @@ end
 
 function read(f::File, ::Type{UInt8})
     check_open(f)
-    ret = ccall(:jl_fs_read_byte, Int32, (OS_HANDLE,), f.handle)
+    ret = ccall(:jl_fs_read_byte_gcsafe, Int32, (OS_HANDLE,), f.handle)
     uv_error("read", ret)
     return ret % UInt8
 end
@@ -318,7 +318,7 @@ read(f::File, ::Type{T}) where {T<:AbstractChar} = T(read(f, Char)) # fallback
 
 function unsafe_read(f::File, p::Ptr{UInt8}, nel::UInt)
     check_open(f)
-    ret = ccall(:jl_fs_read, Int32, (OS_HANDLE, Ptr{Cvoid}, Csize_t),
+    ret = ccall(:jl_fs_read_gcsafe, Int32, (OS_HANDLE, Ptr{Cvoid}, Csize_t),
                 f.handle, p, nel)
     uv_error("read", ret)
     ret == nel || throw(EOFError())
@@ -334,7 +334,7 @@ function readbytes!(f::File, b::Array{UInt8}, nb=length(b))
     if length(b) < nr
         resize!(b, nr)
     end
-    ret = ccall(:jl_fs_read, Int32, (OS_HANDLE, Ptr{Cvoid}, Csize_t),
+    ret = ccall(:jl_fs_read_gcsafe, Int32, (OS_HANDLE, Ptr{Cvoid}, Csize_t),
                 f.handle, b, nr)
     uv_error("read", ret)
     return ret

@@ -159,9 +159,9 @@ macro stat_call(sym, arg1type, arg)
     end
 end
 
-stat(fd::OS_HANDLE)         = @stat_call jl_fstat OS_HANDLE fd
-stat(path::AbstractString)  = @stat_call jl_stat  Cstring path
-lstat(path::AbstractString) = @stat_call jl_lstat Cstring path
+stat(fd::OS_HANDLE)         = @stat_call jl_fstat_gcsafe OS_HANDLE fd
+stat(path::AbstractString)  = @stat_call jl_stat_gcsafe  Cstring path
+lstat(path::AbstractString) = @stat_call jl_lstat_gcsafe Cstring path
 if RawFD !== OS_HANDLE
     global stat(fd::RawFD)  = stat(Libc._get_osfhandle(fd))
 end

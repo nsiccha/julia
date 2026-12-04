@@ -1719,6 +1719,49 @@ JL_DLLIMPORT int jl_getFunctionInfo(jl_frame_t **frames, uintptr_t pointer, int 
 // n.b. this might be called from unmanaged thread:
 JL_DLLIMPORT uint64_t jl_getUnwindInfo(uint64_t dwBase);
 
+// GC-safe file calls for Julia code (KB fleet build, decision 1hfrxwl).
+//
+// A thread inside a blocking file call is not at a safepoint, so a
+// stop-the-world collection that starts meanwhile waits for that call, and
+// every other thread waits with it: on a slow disk one stat, readdir or read
+// stops the whole process. Julia 1.13 marks `stat` with `@ccall gc_safe=true`;
+// Julia 1.10 has no such ccall form, so Base calls `*_gcsafe` wrappers that
+// run the call with this thread in GC-safe state. They are for ccalls from
+// Julia code only, where the ccall roots every argument. Between the two
+// macros the code must not allocate, throw, take a lock the collector takes,
+// or store a Julia object reference; it may write plain bytes into buffers the
+// caller roots. C callers keep calling the plain functions, several of which
+// are declared JL_NOTSAFEPOINT. errno (and the Windows last error) is kept
+// across the leave, which can wait for a running collection to finish.
+#ifdef _OS_WINDOWS_
+#define JL_FS_GCSAFE_SAVE_LASTERROR DWORD gcsafe_lasterror_ = GetLastError()
+#define JL_FS_GCSAFE_RESTORE_LASTERROR SetLastError(gcsafe_lasterror_)
+#else
+#define JL_FS_GCSAFE_SAVE_LASTERROR (void)0
+#define JL_FS_GCSAFE_RESTORE_LASTERROR (void)0
+#endif
+#define JL_FS_GCSAFE_BEGIN \
+    jl_ptls_t gcsafe_ptls_ = jl_current_task->ptls; \
+    int8_t gcsafe_state_ = jl_gc_safe_enter(gcsafe_ptls_)
+#define JL_FS_GCSAFE_END \
+    do { \
+        int gcsafe_errno_ = errno; \
+        JL_FS_GCSAFE_SAVE_LASTERROR; \
+        jl_gc_safe_leave(gcsafe_ptls_, gcsafe_state_); \
+        JL_FS_GCSAFE_RESTORE_LASTERROR; \
+        errno = gcsafe_errno_; \
+    } while (0)
+// Defines `JL_DLLEXPORT ret_t export_name params`, which calls `callee args`
+// in GC-safe state and returns its result.
+#define JL_FS_GCSAFE_WRAPPER(ret_t, export_name, callee, params, args) \
+    JL_DLLEXPORT ret_t export_name params \
+    { \
+        JL_FS_GCSAFE_BEGIN; \
+        ret_t ret = callee args; \
+        JL_FS_GCSAFE_END; \
+        return ret; \
+    }
+
 #ifdef __cplusplus
 }
 #endif

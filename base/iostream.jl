@@ -59,13 +59,13 @@ stat(s::IOStream) = stat(fd(s))
 isopen(s::IOStream) = ccall(:ios_isopen, Cint, (Ptr{Cvoid},), s.ios) != 0
 
 function close(s::IOStream)
-    bad = @_lock_ios s ccall(:ios_close, Cint, (Ptr{Cvoid},), s.ios) != 0
+    bad = @_lock_ios s ccall(:jl_ios_close_gcsafe, Cint, (Ptr{Cvoid},), s.ios) != 0
     systemerror("close", bad)
 end
 
 function flush(s::IOStream)
     sigatomic_begin()
-    bad = @_lock_ios s ccall(:ios_flush, Cint, (Ptr{Cvoid},), s.ios) != 0
+    bad = @_lock_ios s ccall(:jl_ios_flush_gcsafe, Cint, (Ptr{Cvoid},), s.ios) != 0
     sigatomic_end()
     systemerror("flush", bad)
 end
@@ -104,7 +104,7 @@ julia> String(take!(io))
 ```
 """
 function truncate(s::IOStream, n::Integer)
-    err = @_lock_ios s ccall(:ios_trunc, Cint, (Ptr{Cvoid}, Csize_t), s.ios, n) != 0
+    err = @_lock_ios s ccall(:jl_ios_trunc_gcsafe, Cint, (Ptr{Cvoid}, Csize_t), s.ios, n) != 0
     systemerror("truncate", err)
     return s
 end
@@ -125,7 +125,7 @@ julia> read(io, Char)
 ```
 """
 function seek(s::IOStream, n::Integer)
-    ret = @_lock_ios s ccall(:ios_seek, Int64, (Ptr{Cvoid}, Int64), s.ios, n)
+    ret = @_lock_ios s ccall(:jl_ios_seek_gcsafe, Int64, (Ptr{Cvoid}, Int64), s.ios, n)
     systemerror("seek", ret == -1)
     ret < -1 && error("seek failed")
     return s
@@ -159,7 +159,7 @@ seekstart(s::IO) = seek(s,0)
 Seek a stream to its end.
 """
 function seekend(s::IOStream)
-    err = @_lock_ios s ccall(:ios_seek_end, Int64, (Ptr{Cvoid},), s.ios) != 0
+    err = @_lock_ios s ccall(:jl_ios_seek_end_gcsafe, Int64, (Ptr{Cvoid},), s.ios) != 0
     systemerror("seekend", err)
     return s
 end
@@ -182,7 +182,7 @@ julia> read(io, Char)
 ```
 """
 function skip(s::IOStream, delta::Integer)
-    ret = @_lock_ios s ccall(:ios_skip, Int64, (Ptr{Cvoid}, Int64), s.ios, delta)
+    ret = @_lock_ios s ccall(:jl_ios_skip_gcsafe, Int64, (Ptr{Cvoid}, Int64), s.ios, delta)
     systemerror("skip", ret == -1)
     ret < -1 && error("skip failed")
     return s
@@ -220,7 +220,7 @@ function position(s::IOStream)
 end
 
 function filesize(s::IOStream)
-    sz = @_lock_ios s ccall(:ios_filesize, Int64, (Ptr{Cvoid},), s.ios)
+    sz = @_lock_ios s ccall(:jl_ios_filesize_gcsafe, Int64, (Ptr{Cvoid},), s.ios)
     if sz == -1
         # if `s` is not seekable `ios_filesize` can fail, so fall back to slower stat method
         sz = filesize(stat(s))
@@ -228,7 +228,7 @@ function filesize(s::IOStream)
     return sz
 end
 
-_eof_nolock(s::IOStream) = ccall(:ios_eof_blocking, Cint, (Ptr{Cvoid},), s.ios) != 0
+_eof_nolock(s::IOStream) = ccall(:jl_ios_eof_blocking_gcsafe, Cint, (Ptr{Cvoid},), s.ios) != 0
 eof(s::IOStream) = @_lock_ios s _eof_nolock(s)
 
 ## constructing and opening streams ##
@@ -291,11 +291,11 @@ function open(fname::String; lock = true,
         s._dolock = false
     end
     systemerror("opening file $(repr(fname))",
-                ccall(:ios_file, Ptr{Cvoid},
+                ccall(:jl_ios_file_gcsafe, Ptr{Cvoid},
                       (Ptr{UInt8}, Cstring, Cint, Cint, Cint, Cint),
                       s.ios, fname, flags.read, flags.write, flags.create, flags.truncate) == C_NULL)
     if flags.append
-        systemerror("seeking to end of file $fname", ccall(:ios_seek_end, Int64, (Ptr{Cvoid},), s.ios) != 0)
+        systemerror("seeking to end of file $fname", ccall(:jl_ios_seek_end_gcsafe, Int64, (Ptr{Cvoid},), s.ios) != 0)
     end
     return s
 end
@@ -366,12 +366,12 @@ end
 
 function write(s::IOStream, b::UInt8)
     iswritable(s) || throw(ArgumentError("write failed, IOStream is not writeable"))
-    Int(@_lock_ios s ccall(:ios_putc, Cint, (Cint, Ptr{Cvoid}), b, s.ios))
+    Int(@_lock_ios s ccall(:jl_ios_putc_gcsafe, Cint, (Cint, Ptr{Cvoid}), b, s.ios))
 end
 
 function unsafe_write(s::IOStream, p::Ptr{UInt8}, nb::UInt)
     iswritable(s) || throw(ArgumentError("write failed, IOStream is not writeable"))
-    return Int(@_lock_ios s ccall(:ios_write, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t), s.ios, p, nb))
+    return Int(@_lock_ios s ccall(:jl_ios_write_gcsafe, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t), s.ios, p, nb))
 end
 
 # num bytes available without blocking
@@ -381,11 +381,11 @@ function readavailable(s::IOStream)
     lock(s.lock)
     nb = ccall(:jl_nb_available, Int32, (Ptr{Cvoid},), s.ios)
     if nb == 0
-        ccall(:ios_fillbuf, Cssize_t, (Ptr{Cvoid},), s.ios)
+        ccall(:jl_ios_fillbuf_gcsafe, Cssize_t, (Ptr{Cvoid},), s.ios)
         nb = ccall(:jl_nb_available, Int32, (Ptr{Cvoid},), s.ios)
     end
     a = Vector{UInt8}(undef, nb)
-    nr = ccall(:ios_readall, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t), s, a, nb)
+    nr = ccall(:jl_ios_readall_gcsafe, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t), s, a, nb)
     if nr != nb
         unlock(s.lock)
         throw(EOFError())
@@ -395,7 +395,7 @@ function readavailable(s::IOStream)
 end
 
 function read(s::IOStream, ::Type{UInt8})
-    b = @_lock_ios s ccall(:ios_getc, Cint, (Ptr{Cvoid},), s.ios)
+    b = @_lock_ios s ccall(:jl_ios_getc_gcsafe, Cint, (Ptr{Cvoid},), s.ios)
     if b == -1
         throw(EOFError())
     end
@@ -423,7 +423,7 @@ read(s::IOStream, ::Type{Float64}) = reinterpret(Float64, read(s, Int64))
 end
 
 function unsafe_read(s::IOStream, p::Ptr{UInt8}, nb::UInt)
-    nr = @_lock_ios s ccall(:ios_readall, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t), s, p, nb)
+    nr = @_lock_ios s ccall(:jl_ios_readall_gcsafe, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t), s, p, nb)
     if nr != nb
         throw(EOFError())
     end
@@ -465,7 +465,7 @@ function readbytes_all!(s::IOStream,
                     rethrow()
                 end
             end
-            thisr = Int(ccall(:ios_readall, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t),
+            thisr = Int(ccall(:jl_ios_readall_gcsafe, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t),
                             s.ios, pointer(b, nr+1), min(lb-nr, nb-nr)))
             nr += thisr
             (nr == nb || thisr == 0 || _eof_nolock(s)) && break
@@ -487,7 +487,7 @@ function readbytes_some!(s::IOStream,
     end
     local nr
     @_lock_ios s begin
-    nr = GC.@preserve b Int(ccall(:ios_read, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t),
+    nr = GC.@preserve b Int(ccall(:jl_ios_read_gcsafe, Csize_t, (Ptr{Cvoid}, Ptr{Cvoid}, Csize_t),
                                   s.ios, pointer(b), nb))
     end
     lb = length(b)
@@ -522,7 +522,7 @@ function read(s::IOStream)
     # to prealloate space. Determining the size requires extra syscalls,
     # which we want to avoid for small files.
     @_lock_ios s begin
-        nb = ccall(:ios_fillbuf, Cssize_t, (Ptr{Cvoid},), s.ios)
+        nb = ccall(:jl_ios_fillbuf_gcsafe, Cssize_t, (Ptr{Cvoid},), s.ios)
         if nb != -1
             b = StringVector(nb)
             readbytes_all!(s, b, nb)
@@ -569,7 +569,7 @@ end
 ## peek ##
 
 function peek(s::IOStream, ::Type{UInt8})
-    b = @_lock_ios s ccall(:ios_peekc, Cint, (Ptr{Cvoid},), s.ios)
+    b = @_lock_ios s ccall(:jl_ios_peekc_gcsafe, Cint, (Ptr{Cvoid},), s.ios)
     if b == -1
         throw(EOFError())
     end

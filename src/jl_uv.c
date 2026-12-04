@@ -556,6 +556,118 @@ JL_DLLEXPORT int jl_fs_close(uv_os_fd_t handle)
     return ret;
 }
 
+// GC-safe versions of the calls above and of the libuv file calls Base makes
+// directly (see JL_FS_GCSAFE_BEGIN in julia_internal.h). The three that defer
+// signals keep that outside the GC-safe region, because ending it can throw an
+// InterruptException; jl_fs_read_byte's version throws EOFError only after
+// leaving it.
+JL_DLLEXPORT int jl_fs_unlink_gcsafe(char *path)
+{
+    uv_fs_t req;
+    JL_SIGATOMIC_BEGIN();
+    JL_FS_GCSAFE_BEGIN;
+    int ret = uv_fs_unlink(unused_uv_loop_arg, &req, path, NULL);
+    uv_fs_req_cleanup(&req);
+    JL_FS_GCSAFE_END;
+    JL_SIGATOMIC_END();
+    return ret;
+}
+
+JL_DLLEXPORT int jl_fs_rename_gcsafe(const char *src_path, const char *dst_path)
+{
+    uv_fs_t req;
+    JL_SIGATOMIC_BEGIN();
+    JL_FS_GCSAFE_BEGIN;
+    int ret = uv_fs_rename(unused_uv_loop_arg, &req, src_path, dst_path, NULL);
+    uv_fs_req_cleanup(&req);
+    JL_FS_GCSAFE_END;
+    JL_SIGATOMIC_END();
+    return ret;
+}
+
+JL_DLLEXPORT int jl_fs_sendfile_gcsafe(uv_os_fd_t src_fd, uv_os_fd_t dst_fd,
+                                       int64_t in_offset, size_t len)
+{
+    uv_fs_t req;
+    JL_SIGATOMIC_BEGIN();
+    JL_FS_GCSAFE_BEGIN;
+    int ret = uv_fs_sendfile(unused_uv_loop_arg, &req, dst_fd, src_fd,
+                             in_offset, len, NULL);
+    uv_fs_req_cleanup(&req);
+    JL_FS_GCSAFE_END;
+    JL_SIGATOMIC_END();
+    return ret;
+}
+
+JL_DLLEXPORT int jl_fs_read_byte_gcsafe(uv_os_fd_t handle)
+{
+    uv_fs_t req;
+    unsigned char c;
+    uv_buf_t buf[1];
+    buf[0].base = (char*)&c;
+    buf[0].len = 1;
+    JL_FS_GCSAFE_BEGIN;
+    int ret = uv_fs_read(unused_uv_loop_arg, &req, handle, buf, 1, -1, NULL);
+    uv_fs_req_cleanup(&req);
+    JL_FS_GCSAFE_END;
+    switch (ret) {
+    case -1: return ret;
+    case  0: jl_eof_error();
+    case  1: return (int)c;
+    default:
+        assert(0 && "jl_fs_read_byte: Invalid return value from uv_fs_read");
+        return -1;
+    }
+}
+
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_hardlink_gcsafe, jl_fs_hardlink,
+                     (char *path, char *new_path), (path, new_path))
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_symlink_gcsafe, jl_fs_symlink,
+                     (char *path, char *new_path, int flags), (path, new_path, flags))
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_chmod_gcsafe, jl_fs_chmod,
+                     (char *path, int mode), (path, mode))
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_chown_gcsafe, jl_fs_chown,
+                     (char *path, int uid, int gid), (path, uid, gid))
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_access_gcsafe, jl_fs_access,
+                     (char *path, int mode), (path, mode))
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_write_gcsafe, jl_fs_write,
+                     (uv_os_fd_t handle, const char *data, size_t len, int64_t offset),
+                     (handle, data, len, offset))
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_read_gcsafe, jl_fs_read,
+                     (uv_os_fd_t handle, char *data, size_t len), (handle, data, len))
+JL_FS_GCSAFE_WRAPPER(int, jl_fs_close_gcsafe, jl_fs_close,
+                     (uv_os_fd_t handle), (handle))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_open_gcsafe, uv_fs_open,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *path, int flags, int mode, uv_fs_cb cb),
+                     (loop, req, path, flags, mode, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_scandir_gcsafe, uv_fs_scandir,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *path, int flags, uv_fs_cb cb),
+                     (loop, req, path, flags, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_mkdir_gcsafe, uv_fs_mkdir,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *path, int mode, uv_fs_cb cb),
+                     (loop, req, path, mode, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_rmdir_gcsafe, uv_fs_rmdir,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *path, uv_fs_cb cb),
+                     (loop, req, path, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_mkdtemp_gcsafe, uv_fs_mkdtemp,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *tpl, uv_fs_cb cb),
+                     (loop, req, tpl, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_readlink_gcsafe, uv_fs_readlink,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *path, uv_fs_cb cb),
+                     (loop, req, path, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_realpath_gcsafe, uv_fs_realpath,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *path, uv_fs_cb cb),
+                     (loop, req, path, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_statfs_gcsafe, uv_fs_statfs,
+                     (uv_loop_t *loop, uv_fs_t *req, const char *path, uv_fs_cb cb),
+                     (loop, req, path, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_ftruncate_gcsafe, uv_fs_ftruncate,
+                     (uv_loop_t *loop, uv_fs_t *req, uv_os_fd_t file, int64_t offset, uv_fs_cb cb),
+                     (loop, req, file, offset, cb))
+JL_FS_GCSAFE_WRAPPER(int, jl_uv_fs_futime_gcsafe, uv_fs_futime,
+                     (uv_loop_t *loop, uv_fs_t *req, uv_os_fd_t file, double atime, double mtime, uv_fs_cb cb),
+                     (loop, req, file, atime, mtime, cb))
+
 JL_DLLEXPORT int jl_uv_write(uv_stream_t *stream, const char *data, size_t n,
                              uv_write_t *uvw, uv_write_cb writecb)
 {

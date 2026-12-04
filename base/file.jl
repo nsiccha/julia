@@ -177,7 +177,7 @@ julia> pwd()
 function mkdir(path::AbstractString; mode::Integer = 0o777)
     req = Libc.malloc(_sizeof_uv_fs)
     try
-        ret = ccall(:uv_fs_mkdir, Cint,
+        ret = ccall(:jl_uv_fs_mkdir_gcsafe, Cint,
                     (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Cint, Ptr{Cvoid}),
                     C_NULL, req, path, checkmode(mode), C_NULL)
         if ret < 0
@@ -301,7 +301,7 @@ function rm(path::AbstractString; force::Bool=false, recursive::Bool=false)
         end
         req = Libc.malloc(_sizeof_uv_fs)
         try
-            ret = ccall(:uv_fs_rmdir, Cint, (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Ptr{Cvoid}), C_NULL, req, path, C_NULL)
+            ret = ccall(:jl_uv_fs_rmdir_gcsafe, Cint, (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Ptr{Cvoid}), C_NULL, req, path, C_NULL)
             uv_fs_req_cleanup(req)
             if ret < 0 && !(force && ret == Base.UV_ENOENT)
                 uv_error("rm($(repr(path)))", ret)
@@ -707,7 +707,7 @@ function mktempdir(parent::AbstractString=tempdir();
 
     req = Libc.malloc(_sizeof_uv_fs)
     try
-        ret = ccall(:uv_fs_mkdtemp, Cint,
+        ret = ccall(:jl_uv_fs_mkdtemp_gcsafe, Cint,
                     (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Ptr{Cvoid}),
                     C_NULL, req, tpath, C_NULL)
         if ret < 0
@@ -864,7 +864,7 @@ function readdir(dir::AbstractString; join::Bool=false, sort::Bool=true)
     req = Libc.malloc(_sizeof_uv_fs)
     try
         # defined in sys.c, to call uv_fs_readdir, which sets errno on error.
-        err = ccall(:uv_fs_scandir, Int32, (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Cint, Ptr{Cvoid}),
+        err = ccall(:jl_uv_fs_scandir_gcsafe, Int32, (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Cint, Ptr{Cvoid}),
                     C_NULL, req, dir, 0, C_NULL)
         err < 0 && uv_error("readdir($(repr(dir)))", err)
 
@@ -974,14 +974,14 @@ function walkdir(root; topdown=true, follow_symlinks=false, onerror=throw)
 end
 
 function unlink(p::AbstractString)
-    err = ccall(:jl_fs_unlink, Int32, (Cstring,), p)
+    err = ccall(:jl_fs_unlink_gcsafe, Int32, (Cstring,), p)
     err < 0 && uv_error("unlink($(repr(p)))", err)
     nothing
 end
 
 # For move command
 function rename(src::AbstractString, dst::AbstractString; force::Bool=false)
-    err = ccall(:jl_fs_rename, Int32, (Cstring, Cstring), src, dst)
+    err = ccall(:jl_fs_rename_gcsafe, Int32, (Cstring, Cstring), src, dst)
     # on error, default to cp && rm
     if err < 0
         cp(src, dst; force=force, follow_symlinks=false)
@@ -1030,7 +1030,7 @@ See also: [`symlink`](@ref).
     This method was added in Julia 1.8.
 """
 function hardlink(src::AbstractString, dst::AbstractString)
-    err = ccall(:jl_fs_hardlink, Int32, (Cstring, Cstring), src, dst)
+    err = ccall(:jl_fs_hardlink_gcsafe, Int32, (Cstring, Cstring), src, dst)
     if err < 0
         msg = "hardlink($(repr(src)), $(repr(dst)))"
         uv_error(msg, err)
@@ -1099,7 +1099,7 @@ function symlink(target::AbstractString, link::AbstractString;
             end
         end
     end
-    err = ccall(:jl_fs_symlink, Int32, (Cstring, Cstring, Cint), target, link, flags)
+    err = ccall(:jl_fs_symlink_gcsafe, Int32, (Cstring, Cstring, Cint), target, link, flags)
     if err < 0
         msg = "symlink($(repr(target)), $(repr(link)))"
         @static if Sys.iswindows()
@@ -1122,7 +1122,7 @@ Return the target location a symbolic link `path` points to.
 function readlink(path::AbstractString)
     req = Libc.malloc(_sizeof_uv_fs)
     try
-        ret = ccall(:uv_fs_readlink, Int32,
+        ret = ccall(:jl_uv_fs_readlink_gcsafe, Int32,
             (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Ptr{Cvoid}),
             C_NULL, req, path, C_NULL)
         if ret < 0
@@ -1152,7 +1152,7 @@ Return `path`.
      now is able to manipulate ACLs.
 """
 function chmod(path::AbstractString, mode::Integer; recursive::Bool=false)
-    err = ccall(:jl_fs_chmod, Int32, (Cstring, Cint), path, mode)
+    err = ccall(:jl_fs_chmod_gcsafe, Int32, (Cstring, Cint), path, mode)
     err < 0 && uv_error("chmod($(repr(path)), 0o$(string(mode, base=8)))", err)
     if recursive && isdir(path)
         for p in readdir(path)
@@ -1172,7 +1172,7 @@ is `-1` the corresponding ID will not change. Only integer `owner`s and `group`s
 Return `path`.
 """
 function chown(path::AbstractString, owner::Integer, group::Integer=-1)
-    err = ccall(:jl_fs_chown, Int32, (Cstring, Cint, Cint), path, owner, group)
+    err = ccall(:jl_fs_chown_gcsafe, Int32, (Cstring, Cint, Cint), path, owner, group)
     err < 0 && uv_error("chown($(repr(path)), $owner, $group)", err)
     path
 end
@@ -1223,7 +1223,7 @@ working directory are returned.
 """
 function diskstat(path::AbstractString=pwd())
     req = zeros(UInt8, _sizeof_uv_fs)
-    err = ccall(:uv_fs_statfs, Cint, (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Ptr{Cvoid}),
+    err = ccall(:jl_uv_fs_statfs_gcsafe, Cint, (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Ptr{Cvoid}),
                 C_NULL, req, path, C_NULL)
     err < 0 && uv_error("diskstat($(repr(path)))", err)
     statfs_ptr = ccall(:jl_uv_fs_t_ptr, Ptr{Nothing}, (Ptr{Cvoid},), req)
