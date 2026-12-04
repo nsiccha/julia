@@ -1,5 +1,7 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
+#include <cerrno>
+#include <cstring>
 #include <string>
 #include <fstream>
 #include <map>
@@ -97,10 +99,68 @@ extern "C" JL_DLLEXPORT void jl_clear_malloc_data(void)
     jl_gc_sync_total_bytes(0);
 }
 
-static void write_log_data(logdata_t &logData, const char *extension)
+// The log of the source file `filename` under the directory `dir`: `dir`
+// followed by the file's absolute path, without a drive colon and with `.`
+// and `..` resolved, so the log names the file it annotates and stays under `dir`.
+static std::string log_path_under(const std::string &dir, const std::string &filename)
+{
+    std::vector<std::string> parts;
+    size_t i = 0, n = filename.size();
+    while (i < n) {
+        size_t j = i;
+        while (j < n && filename[j] != '/' && filename[j] != PATHSEPSTRING[0])
+            j++;
+        std::string part = filename.substr(i, j - i);
+        if (part == "..") {
+            if (!parts.empty())
+                parts.pop_back();
+        }
+        else if (!part.empty() && part != ".") {
+#ifdef _OS_WINDOWS_
+            if (parts.empty() && part.size() == 2 && part[1] == ':')
+                part.pop_back(); // the drive `C:` becomes the directory `C`
+#endif
+            parts.push_back(part);
+        }
+        i = j + 1;
+    }
+    std::string path = dir;
+    for (size_t k = 0; k < parts.size(); k++) {
+        path += PATHSEPSTRING;
+        path += parts[k];
+    }
+    return path;
+}
+
+// Create the directory `dir` and the missing ones above it. Another process
+// writing its own logs may create the same directories at the same time.
+static int make_log_dir(const std::string &dir)
+{
+    uv_fs_t req;
+    int err = uv_fs_mkdir(NULL, &req, dir.c_str(), 0777, NULL);
+    uv_fs_req_cleanup(&req);
+    if (err == UV_ENOENT) {
+        size_t sep = dir.find_last_of("/" PATHSEPSTRING);
+        if (sep == std::string::npos || sep == 0)
+            return err;
+        err = make_log_dir(dir.substr(0, sep));
+        if (err == 0) {
+            err = uv_fs_mkdir(NULL, &req, dir.c_str(), 0777, NULL);
+            uv_fs_req_cleanup(&req);
+        }
+    }
+    return err == UV_EEXIST ? 0 : err;
+}
+
+// With `dir`, the logs go under that directory (log_path_under) instead of
+// next to their source files, and a log that could not be written there is
+// reported: it is never written next to its source file instead.
+static void write_log_data(logdata_t &logData, const char *extension, const char *dir)
 {
     std::string base = std::string(jl_options.julia_bindir);
     base = base + "/../share/julia/base/";
+    size_t nfailed = 0;
+    std::string failed, why;
     logdata_t::iterator it = logData.begin();
     for (; it != logData.end(); it++) {
         std::string filename(it->first());
@@ -112,10 +172,25 @@ static void write_log_data(logdata_t &logData, const char *extension)
             if (!inf.is_open())
                 continue;
             std::string outfile = filename + extension;
+            int direrr = 0;
+            if (dir) {
+                outfile = log_path_under(dir, filename) + extension;
+                direrr = make_log_dir(outfile.substr(0, outfile.find_last_of("/" PATHSEPSTRING)));
+            }
+            errno = 0;
             std::ofstream outf(outfile.c_str(), std::ofstream::trunc | std::ofstream::out | std::ofstream::binary);
+            if (dir && !outf.is_open()) {
+                if (nfailed++ == 0) {
+                    failed = outfile;
+                    why = direrr ? uv_strerror(direrr) : errno ? strerror(errno) : "it could not be opened";
+                }
+            }
             if (outf.is_open()) {
                 inf.exceptions(std::ifstream::badbit);
-                outf.exceptions(std::ifstream::failbit | std::ifstream::badbit);
+                // Next to its source file a failed write throws, as it always
+                // has; under `dir` it is reported with the other failures.
+                if (!dir)
+                    outf.exceptions(std::ifstream::failbit | std::ifstream::badbit);
                 char line[1024];
                 int l = 1;
                 unsigned block = 0;
@@ -145,11 +220,19 @@ static void write_log_data(logdata_t &logData, const char *extension)
                     outf.width(0);
                     outf << " " << line << '\n';
                 }
+                errno = 0;
                 outf.close();
+                if (dir && outf.fail() && nfailed++ == 0) {
+                    failed = outfile;
+                    why = errno ? strerror(errno) : "writing it failed";
+                }
             }
             inf.close();
         }
     }
+    if (nfailed)
+        jl_safe_printf("WARNING: --track-allocation: %zu allocation log(s) could not be written under %s (JULIA_TRACK_ALLOCATION_DIR); the first was %s: %s\n",
+                       nfailed, dir, failed.c_str(), why.c_str());
 }
 
 static void write_lcov_data(logdata_t &logData, const std::string &outfile)
@@ -202,13 +285,18 @@ extern "C" JL_DLLEXPORT void jl_write_coverage_data(const char *output)
     else {
         std::string stm;
         raw_string_ostream(stm) << "." << uv_os_getpid() << ".cov";
-        write_log_data(coverageData, stm.c_str());
+        write_log_data(coverageData, stm.c_str(), NULL);
     }
 }
+
+// The directory that receives the memory allocation logs, an absolute path,
+// or NULL to write each log next to its source file. Startup sets it from
+// JULIA_TRACK_ALLOCATION_DIR (jl_resolve_sysimg_location).
+const char *jl_malloc_log_dir = NULL;
 
 extern "C" void jl_write_malloc_log(void)
 {
     std::string stm;
     raw_string_ostream(stm) << "." << uv_os_getpid() << ".mem";
-    write_log_data(mallocData, stm.c_str());
+    write_log_data(mallocData, stm.c_str(), jl_malloc_log_dir);
 }

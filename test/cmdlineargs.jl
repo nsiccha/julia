@@ -624,6 +624,42 @@ let exename = `$(Base.julia_cmd()) --startup-file=no --color=no`
         @test isempty(got) || got
     end
 
+    # JULIA_TRACK_ALLOCATION_DIR: the logs go under that directory, each at its
+    # source file's absolute path, and none is written next to its source file
+    mktempdir() do dir
+        dir = realpath(dir)
+        srcdir = joinpath(dir, "src")
+        mkdir(srcdir)
+        inputfile = joinpath(srcdir, "allocation_file.jl")
+        cp(joinpath(@__DIR__, "testhelpers", "allocation_file.jl"), inputfile)
+        logfile(logdir, pid) = joinpath(logdir, replace(splitdrive(inputfile)[1], ":" => ""),
+            split(splitdrive(inputfile)[2], ('/', '\\'); keepempty=false)...) * ".$pid.mem"
+        # a directory that does not exist yet, given relative to the working
+        # directory at startup, which the program then leaves
+        cmd = `$exename -E "cd(tempdir()); getpid()" -L $inputfile --track-allocation=user`
+        pid = readchomp(setenv(addenv(cmd, "JULIA_TRACK_ALLOCATION_DIR" => joinpath("logs", "run")); dir))
+        @test readdir(srcdir) == ["allocation_file.jl"]
+        got = readlines(logfile(joinpath(dir, "logs", "run"), pid))
+        @test got[1] == "        0 g(x) = x + 123456"
+        @test got[end] == "        - f(1.23)"
+        @test length(got) == 8
+        # two processes share one directory
+        pid2 = readchomp(setenv(addenv(cmd, "JULIA_TRACK_ALLOCATION_DIR" => joinpath(dir, "logs", "run")); dir))
+        @test pid2 != pid
+        @test isfile(logfile(joinpath(dir, "logs", "run"), pid))
+        @test isfile(logfile(joinpath(dir, "logs", "run"), pid2))
+        # a directory that cannot be created is reported, and the log is not
+        # written next to its source file instead
+        v = readchomperrors(addenv(cmd, "JULIA_TRACK_ALLOCATION_DIR" => joinpath(inputfile, "logs")))
+        @test v[1]
+        @test occursin("1 allocation log(s) could not be written under", v[3])
+        @test occursin("JULIA_TRACK_ALLOCATION_DIR", v[3])
+        @test readdir(srcdir) == ["allocation_file.jl"]
+        # an empty value writes next to the source file, as without the variable
+        pid = readchomp(addenv(cmd, "JULIA_TRACK_ALLOCATION_DIR" => ""))
+        @test readdir(srcdir) == ["allocation_file.jl", "allocation_file.jl.$pid.mem"]
+    end
+
 
     # --optimize
     @test readchomp(`$exename -E "Base.JLOptions().opt_level"`) == "2"

@@ -688,6 +688,14 @@ static void jl_resolve_sysimg_location(JL_IMAGE_SEARCH rel)
         jl_options.output_code_coverage = absformat(jl_options.output_code_coverage);
     if (jl_options.tracked_path)
         jl_options.tracked_path = abspath(jl_options.tracked_path, 0);
+    if (jl_options.malloc_log) {
+        // The memory allocation logs go under this directory instead of next
+        // to their source files. It is resolved now, so a later `cd` does not
+        // move it, and need not exist yet.
+        const char *dir = getenv("JULIA_TRACK_ALLOCATION_DIR");
+        if (dir && dir[0])
+            jl_malloc_log_dir = abspath(dir, 0);
+    }
 
     const char **cmdp = jl_options.cmds;
     if (cmdp) {
