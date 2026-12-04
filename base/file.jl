@@ -620,7 +620,7 @@ else # !windows
 # Create and return the name of a temporary file along with an IOStream
 function mktemp(parent::AbstractString=tempdir(); cleanup::Bool=true)
     b = joinpath(parent, temp_prefix * "XXXXXX")
-    p = ccall(:mkstemp, Int32, (Cstring,), b) # modifies b
+    p = ccall(:jl_mkstemp_gcsafe, Int32, (Cstring,), b) # modifies b
     systemerror(:mktemp, p == -1)
     cleanup && temp_cleanup_later(b)
     return (b, fdio(p, true))
