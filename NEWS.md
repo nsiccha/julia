@@ -29,6 +29,9 @@ Command-line option changes
   optimizes their code as if coverage were off, so that instrumenting a test suite does not change
   how its own functions are compiled.
 * `--code-coverage=@<paths>` and `--track-allocation=@<paths>` accept a list of paths ([#54698]).
+* The new environment variable `JULIA_TRACK_ALLOCATION_DIR` names a directory that receives the
+  `.mem` files of `--track-allocation`, which are otherwise written next to the tracked source
+  files ([#52492]).
 
 Multi-threading changes
 -----------------------

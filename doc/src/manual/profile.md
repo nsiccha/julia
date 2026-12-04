@@ -649,6 +649,11 @@ residing in the same directory as the source file. Each line lists the total num
 allocated. The [`Coverage` package](https://github.com/JuliaCI/Coverage.jl) contains some elementary
 analysis tools, for example to sort the lines in order of number of bytes allocated.
 
+To keep the `.mem` files out of the source directories, for example because the measured code
+includes installed packages, set the [`JULIA_TRACK_ALLOCATION_DIR`](@ref JULIA_TRACK_ALLOCATION_DIR)
+environment variable to a directory. Each file is then written below that directory, at the
+absolute path of its source file.
+
 In interpreting the results, there are a few important details. Under the `user` setting, the
 first line of any function directly called from the REPL will exhibit allocation due to events
 that happen in the REPL code itself. More significantly, JIT-compilation also adds to allocation

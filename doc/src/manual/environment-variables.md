@@ -601,6 +601,23 @@ This allows developers to get detailed debugging information from CI runs withou
 Enable collecting of a heap snapshot during execution via the profiling peek mechanism.
 See [Triggered During Execution](@ref).
 
+### [`JULIA_TRACK_ALLOCATION_DIR`](@id JULIA_TRACK_ALLOCATION_DIR)
+
+A directory for the `.mem` files that a process started with `--track-allocation` writes when it
+exits (see [Line-by-Line Allocation Tracking](@ref)). Each file is written below this directory
+at the absolute path of its source file: with the value `/data/alloc`, the file for
+`/opt/pkgs/Example/src/Example.jl` is `/data/alloc/opt/pkgs/Example/src/Example.jl.<pid>.mem`.
+On Windows the drive `C:` becomes the directory `C`. Missing directories are created, and a
+relative value is resolved against the working directory at startup.
+
+Child processes inherit the variable, so the files of precompilation and worker processes go to
+the same place. A file that cannot be written there is not written next to its source file
+instead: the process prints a warning when it exits. Without the variable, or with an empty
+value, each file is written next to its source file.
+
+!!! compat "Julia 1.15"
+    `JULIA_TRACK_ALLOCATION_DIR` requires at least Julia 1.15.
+
 ### [`JULIA_TIMING_SUBSYSTEMS`](@id JULIA_TIMING_SUBSYSTEMS)
 
 Allows you to enable or disable zones for a specific Julia run.

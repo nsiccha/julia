@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
+#include <errno.h>
 #include <inttypes.h>
 
 #include "julia.h"
@@ -410,10 +411,97 @@ static int coverage_file_is_selected(logdata_t *logData, const char *filename) J
     return selected;
 }
 
-static void write_log_data(logdata_t *logData, const char *extension) JL_NOTSAFEPOINT
+// Directory that receives the allocation logs, as an absolute path, or NULL to
+// write each log next to its source file. Set at startup from
+// JULIA_TRACK_ALLOCATION_DIR (jl_resolve_sysimg_location).
+const char *jl_malloc_log_dir = NULL;
+
+static int is_pathsep(char c) JL_NOTSAFEPOINT
+{
+    return c == '/' || c == PATHSEPSTRING[0];
+}
+
+// Write to `out` the path of the log of the source file `fullpath` below `dir`:
+// `dir` followed by the absolute path of the file, with `.` and `..` resolved
+// and without the colon of a Windows drive, so that the log names the file it
+// annotates and cannot leave `dir`. Returns 0 if the path does not fit.
+static int log_path_below(char *out, size_t sz, const char *dir, const char *fullpath) JL_NOTSAFEPOINT
+{
+    size_t dirlen = strlen(dir);
+    if (dirlen >= sz)
+        return 0;
+    memcpy(out, dir, dirlen + 1);
+    size_t len = dirlen;
+    const char *p = fullpath;
+    while (*p != '\0') {
+        const char *part = p;
+        while (*p != '\0' && !is_pathsep(*p))
+            p++;
+        size_t partlen = p - part;
+        if (*p != '\0')
+            p++;
+        if (partlen == 0 || (partlen == 1 && part[0] == '.'))
+            continue;
+        if (partlen == 2 && part[0] == '.' && part[1] == '.') {
+            // drop the last component, if there is one
+            while (len > dirlen && !is_pathsep(out[len - 1]))
+                len--;
+            if (len > dirlen)
+                len--;
+            out[len] = '\0';
+            continue;
+        }
+#ifdef _OS_WINDOWS_
+        if (len == dirlen && partlen == 2 && part[1] == ':')
+            partlen = 1; // the drive `C:` becomes the directory `C`
+#endif
+        if (len + 1 + partlen >= sz)
+            return 0;
+        out[len++] = PATHSEPSTRING[0];
+        memcpy(out + len, part, partlen);
+        len += partlen;
+        out[len] = '\0';
+    }
+    return 1;
+}
+
+// Create the directory `path` and the missing directories above it. Another
+// process writing its own logs may create the same directories at the same
+// time. Returns 0 or a libuv error.
+static int log_mkpath(char *path) JL_NOTSAFEPOINT
+{
+    uv_fs_t req;
+    int err = uv_fs_mkdir(NULL, &req, path, 0777, NULL);
+    uv_fs_req_cleanup(&req);
+    if (err == UV_ENOENT) {
+        size_t len = strlen(path);
+        while (len > 0 && !is_pathsep(path[len - 1]))
+            len--;
+        if (len <= 1)
+            return err;
+        char sep = path[len - 1];
+        path[len - 1] = '\0';
+        err = log_mkpath(path);
+        path[len - 1] = sep;
+        if (err == 0) {
+            err = uv_fs_mkdir(NULL, &req, path, 0777, NULL);
+            uv_fs_req_cleanup(&req);
+        }
+    }
+    return err == UV_EEXIST ? 0 : err;
+}
+
+// Write the data of each selected source file to a copy of that file with the
+// count of every line in front of it. The copy is written next to the source
+// file, or with `dir` below that directory (log_path_below). A copy that cannot
+// be written below `dir` is reported, never written next to its source file.
+static void write_log_data(logdata_t *logData, const char *extension, const char *dir) JL_NOTSAFEPOINT
 {
     char base[4096];
     snprintf(base, sizeof(base), "%s/../share/julia/base/", jl_options.julia_bindir);
+    size_t nfailed = 0;
+    char first_failed[4096] = "";
+    char first_reason[256] = "";
     size_t sz = logData->size;
     void **tab = logData->table;
     for (size_t i = 0; i < sz; i += 2) {
@@ -436,8 +524,31 @@ static void write_log_data(logdata_t *logData, const char *extension) JL_NOTSAFE
             continue;
 
         char outpath[4096];
-        snprintf(outpath, sizeof(outpath), "%s%s", fullpath, extension);
-        FILE *outf = coverage_fopen(outpath, "wb");
+        FILE *outf = NULL;
+        const char *why = NULL; // why the log cannot be written below `dir`
+        if (dir == NULL) {
+            snprintf(outpath, sizeof(outpath), "%s%s", fullpath, extension);
+            outf = coverage_fopen(outpath, "wb");
+        }
+        else if (!log_path_below(outpath, sizeof(outpath) - strlen(extension), dir, fullpath)) {
+            snprintf(outpath, sizeof(outpath), "%s", fullpath);
+            why = "its path below that directory is too long";
+        }
+        else {
+            // the directory of the log is all but its last component
+            size_t dlen = strlen(outpath);
+            while (dlen > 1 && !is_pathsep(outpath[dlen - 1]))
+                dlen--;
+            char sep = outpath[dlen - 1];
+            outpath[dlen - 1] = '\0';
+            int err = log_mkpath(outpath);
+            outpath[dlen - 1] = sep;
+            strcat(outpath, extension);
+            if (err != 0)
+                why = uv_strerror(err);
+            else if ((outf = coverage_fopen(outpath, "wb")) == NULL)
+                why = strerror(errno);
+        }
         if (outf) {
             int l = 1;
             unsigned block = 0;
@@ -465,10 +576,20 @@ static void write_log_data(logdata_t *logData, const char *extension) JL_NOTSAFE
                 if (c == '\n')
                     c = getc(inf);
             }
-            fclose(outf);
+            int incomplete = ferror(outf);
+            if ((fclose(outf) != 0 || incomplete) && dir != NULL)
+                why = "it could not be written completely";
         }
         fclose(inf);
+        if (why != NULL && nfailed++ == 0) {
+            snprintf(first_failed, sizeof(first_failed), "%s", outpath);
+            snprintf(first_reason, sizeof(first_reason), "%s", why);
+        }
     }
+    if (nfailed > 0)
+        jl_safe_printf("WARNING: --track-allocation: %zu allocation log(s) could not be written under %s "
+                       "(JULIA_TRACK_ALLOCATION_DIR); the first was %s: %s\n",
+                       nfailed, dir, first_failed, first_reason);
 }
 
 static void write_lcov_data(logdata_t *logData, const char *outfile) JL_NOTSAFEPOINT
@@ -530,7 +651,7 @@ JL_DLLEXPORT void jl_write_coverage_data(const char *output)
     else {
         char stm[32];
         snprintf(stm, sizeof(stm), ".%d.cov", uv_os_getpid());
-        write_log_data(&coverageData, stm);
+        write_log_data(&coverageData, stm, NULL);
     }
     uv_mutex_unlock(&coverage_lock);
 }
@@ -540,7 +661,7 @@ void jl_write_malloc_log(void)
     uv_mutex_lock(&coverage_lock);
     char stm[32];
     snprintf(stm, sizeof(stm), ".%d.mem", uv_os_getpid());
-    write_log_data(&mallocData, stm);
+    write_log_data(&mallocData, stm, jl_malloc_log_dir);
     uv_mutex_unlock(&coverage_lock);
 }
 

@@ -1385,6 +1385,13 @@ static void jl_resolve_sysimg_location(JL_IMAGE_SEARCH rel, const char* julia_bi
         jl_options.machine_file = absrealpath(jl_options.machine_file, 0);
     if (jl_options.output_code_coverage)
         jl_options.output_code_coverage = absformat(jl_options.output_code_coverage);
+    if (jl_options.malloc_log) {
+        // The allocation logs go below this directory instead of next to their
+        // source files. It need not exist yet.
+        const char *dir = getenv("JULIA_TRACK_ALLOCATION_DIR");
+        if (dir != NULL && dir[0] != '\0')
+            jl_malloc_log_dir = absrealpath(dir, 0);
+    }
     if (jl_options.tracked_path) // `@` with no path tracks the current directory
         jl_options.tracked_path = jl_options.tracked_path[0] ? abspathlist(jl_options.tracked_path, 1) :
                                                                absrealpath(jl_options.tracked_path, 0);

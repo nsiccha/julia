@@ -2631,6 +2631,7 @@ struct _jl_image_fptrs_t;
 
 void jl_init_coverage(void) JL_NOTSAFEPOINT;
 void jl_write_malloc_log(void) JL_NOTSAFEPOINT;
+extern const char *jl_malloc_log_dir;
 JL_DLLEXPORT void jl_write_coverage_data(const char*) JL_NOTSAFEPOINT;
 
 extern uv_mutex_t symtab_lock;
