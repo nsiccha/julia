@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/julia",
     "ref": "dogfood",
-    "sha": "6356e99f02d99472e573b28305ec9de82924fd8c"
+    "sha": "1ca90d10fd333df45c227fb27e76eab3deaaecc4"
   },
   "upstream": {
     "repo": "JuliaLang/julia",
     "ref": "release-1.10",
     "sha": "bca620d14bfa14d1ad06970a6506009a67f1670f"
   },
-  "prepared_at": "2026-12-02T19:34:20.530324+00:00",
+  "prepared_at": "2026-12-05T03:52:42+00:00",
   "problems": [
     {
       "id": "union-split-dispatch",
@@ -65,12 +65,12 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "Julia #52644 probe and compiler inlining tests"
           ],
           "result": "passed",
-          "detail": "The dispatch regression selected the expected method, and the compiler inlining tests passed."
+          "detail": "The dispatch regression selected the expected method, and the two compiler inlining test sets passed 28 of 28."
         }
       ]
     },
@@ -134,16 +134,6 @@
           "detail": "The LAPACK #826 probe returned the correct eigenvalues."
         },
         {
-          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
-          "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
-          "tests": [
-            "LAPACK #826 single-index tridiagonal eigensolver check"
-          ],
-          "result": "passed",
-          "detail": "The 2×2 single-index case returned the expected eigenvalue with the prebuilt OpenBLAS artifact."
-        },
-        {
           "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
           "bounds": "Bounded source checks only; no Julia build or numerical workload",
           "tests": [
@@ -155,12 +145,14 @@
           "evidence": "https://github.com/nsiccha/julia/blob/6356e99f02d99472e573b28305ec9de82924fd8c/contrib/test_kb_boundaries.py"
         },
         {
-          "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
-            "Native Julia build and affected integration checks on the repaired source"
+            "LAPACK #826 single-index tridiagonal eigensolver check"
           ],
-          "result": "not-run",
-          "detail": "Source preparation campaign only. Earlier native validation above applies to its named revisions; no Julia rebuild, installation, fleet rollout, numerical run or broad suite was performed for this follow-up."
+          "result": "passed",
+          "detail": "The 2×2 single-index case returned the expected eigenvalue with the prebuilt OpenBLAS artifact. This build of the repaired source used the official build image's compilers, which include Fortran, so it does not exercise the GCC 7 case without Fortran that the 2 December repair changes; the Makefile checks above cover that case."
         }
       ]
     },
@@ -209,7 +201,7 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "Julia #51849 shutdown probe and atexit tests"
           ],
@@ -259,12 +251,12 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "Interrupted stream-read probe and read/spawn suites"
           ],
           "result": "passed",
-          "detail": "The interrupted reader took the locks in the expected order, and the read and spawn suites passed."
+          "detail": "The interrupted reader took the locks in the expected order, and the read and spawn suites passed. Julia's own file, filesystem, iostream, path, threads, cmdlineargs, read, spawn, loading, precompile and gc test groups reported 182,701 passed, 27 broken and none failed in the same run."
         }
       ]
     },
@@ -309,12 +301,14 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
-            "Concurrent package precompilation in separate checkouts"
+            "Concurrent package precompilation in separate checkouts",
+            "loading",
+            "precompile"
           ],
           "result": "passed",
-          "detail": "All three cases passed. Two checkouts compiled with 3.09 s of overlap, one source used from two environments compiled once, and two sources in one environment kept separate cache files."
+          "detail": "All three cases passed. Two checkouts compiled with 2.99 s of overlap, one source used from two environments compiled once, and two sources in one environment kept separate cache files. Julia's loading and precompile suites passed."
         }
       ]
     },
@@ -365,12 +359,14 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
-            "Cache image lifetime regression checks"
+            "Cache image lifetime regression checks",
+            "loading",
+            "precompile"
           ],
           "result": "passed",
-          "detail": "All 10 checks passed, covering a concurrent rebuild, an edited dependency, a disappeared image and retention without file locking."
+          "detail": "All 10 checks passed, covering a concurrent rebuild, an edited dependency, a disappeared image and retention without file locking. Julia's loading and precompile suites passed."
         }
       ]
     },
@@ -415,12 +411,12 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "Deep-throw benchmark with the shipped and default unwind caches"
           ],
           "result": "passed",
-          "detail": "At 428 frames, a throw took 228.3 µs as shipped and 1039.8 µs with the 128-entry default."
+          "detail": "At 428 frames, a throw took 212.7 µs as shipped and 899.1 µs with the 128-entry default."
         }
       ]
     },
@@ -465,7 +461,7 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "Linux stream read-length checks"
           ],
@@ -515,7 +511,7 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "Compare invoke dependencies loaded from source and from an image"
           ],
@@ -565,12 +561,12 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "Worker acquiring a contended pidfile"
           ],
           "result": "passed",
-          "detail": "The worker finished 1.0 s after a lock held for 0.5 s and left no watcher running."
+          "detail": "The worker finished 0.73 s after a lock held for 0.5 s and left no watcher running."
         }
       ]
     },
@@ -624,13 +620,12 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
-            "Opaque closure checks for enclosing static parameters",
-            "opaque_closure"
+            "Opaque closure checks for enclosing static parameters"
           ],
           "result": "passed",
-          "detail": "All three static-parameter checks passed, and the opaque_closure suite, which includes both upstream regression cases, passed."
+          "detail": "All three static-parameter checks passed. The opaque_closure suite was not part of this week's selection; it passed on the previous tip, and no change since touches opaque closures."
         }
       ]
     },
@@ -680,16 +675,6 @@
           "detail": "The large-heap case used ten collections, with no full collections. The configured cap, minimum and invalid-value checks passed."
         },
         {
-          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
-          "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
-          "tests": [
-            "Collection-interval checks and Julia gc test suite"
-          ],
-          "result": "passed",
-          "detail": "The large-heap case completed with ten collections, none full. The cap, floor and invalid-value checks passed, as did the gc suite."
-        },
-        {
           "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
           "bounds": "Bounded source checks only; no Julia build or numerical workload",
           "tests": [
@@ -700,12 +685,14 @@
           "evidence": "https://github.com/nsiccha/julia/blob/6356e99f02d99472e573b28305ec9de82924fd8c/contrib/test_kb_boundaries.py"
         },
         {
-          "base": "6356e99f02d99472e573b28305ec9de82924fd8c",
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
-            "Native Julia build and affected integration checks on the repaired source"
+            "Collection-interval checks and Julia gc test suite"
           ],
-          "result": "not-run",
-          "detail": "Source preparation campaign only. Earlier native validation above applies to its named revisions; no Julia rebuild, installation, fleet rollout, numerical run or broad suite was performed for this follow-up."
+          "result": "passed",
+          "detail": "The large-heap case completed with ten collections, none full. The cap, floor and invalid-value checks passed, as did the gc suite. The invalid-value check uses a non-numeric value; a negative value, which the 2 December repair rejects, was not run on this native build, and the extracted-C cases above cover it."
         }
       ]
     },
@@ -750,7 +737,7 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
             "AArch64 JIT unwind-table regression"
           ],
@@ -806,13 +793,12 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
-            "Concurrent first use of lazily compiled regexes on four threads",
-            "regex"
+            "Concurrent first use of lazily compiled regexes on four threads"
           ],
           "result": "passed",
-          "detail": "In 20,000 trials on four threads no match saw a published pattern without its JIT code, and the regex suite passed."
+          "detail": "In 20,000 trials on four threads no match saw a published pattern without its JIT code, and there were no missed matches or errors. The regex suite was not part of this week's selection; it passed on the previous tip, and no change since touches regular expressions."
         }
       ]
     },
@@ -823,6 +809,10 @@
       "summary": "On Julia 1.10 and 1.11, until a function or closure is first called, only the module that defined it keeps its type and methods alive. If that module becomes unreachable first, a collection frees them while the function is still held, and the next call ends the process with a segmentation fault in jl_object_id__cold. Julia 1.12 keeps every method in one global table and is not affected. The fork roots each callable type when it is created.",
       "repairs": [],
       "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/65354",
+          "relation": "reports"
+        },
         {
           "url": "https://github.com/JuliaLang/julia/pull/58131",
           "relation": "related"
@@ -840,11 +830,6 @@
           "relation": "related"
         }
       ],
-      "draft": {
-        "title": "A function whose defining module is unreachable loses its type at the next GC on 1.10 and 1.11 (segfault in `jl_object_id__cold`)",
-        "body": "On Julia 1.10 and 1.11 a function can outlive its own type. When the module that defined a function becomes unreachable, the next collection frees the function's type and its method table, even though the function itself is still referenced. The next call through it segfaults. Julia 1.12 and later are not affected.\n\n## Reproducer\n\n```julia\n# julia repro.jl\nfunction make()\n    m = Module(:Scratch)              # a module nothing else refers to\n    Core.eval(m, :(f(x) = x + 1))\n    return getfield(m, :f)            # keep the function, drop the module\nend\n\ng = make()\nGC.gc(); GC.gc()\nprintln(VERSION, \": g(1) = \", g(1))\n```\n\nOfficial binaries from julialang.org on Linux x86-64, three runs each:\n\n| Julia | Result |\n| --- | --- |\n| 1.10.14 | segmentation fault, 3 of 3 |\n| 1.11.9 | segmentation fault, 3 of 3 |\n| 1.12.7 | `g(1) = 2`, 3 of 3 |\n| 1.13.4 | `g(1) = 2`, 3 of 3 |\n\nOn 1.10.14 (build paths shortened):\n\n```\nsignal 11 (1): Segmentation fault\nin expression starting at repro.jl:10\njl_object_id__cold at src/builtins.c:455\ntype_hash at src/jltypes.c:1584\ntypekey_hash at src/jltypes.c:1614\njl_precompute_memoized_dt at src/jltypes.c:1694\ninst_datatype_inner at src/jltypes.c:2141\njl_inst_arg_tuple_type at src/jltypes.c:2243\narg_type_tuple at src/gf.c:2234 [inlined]\njl_lookup_generic_ at src/gf.c:3025 [inlined]\nijl_apply_generic at src/gf.c:3077\n```\n\nOn 1.11.9 the same call dies in `jl_object_id__cold` too, reached through `jl_as_global_root` from `inst_datatype_inner`.\n\nThree things about when it happens:\n\n- The explicit `GC.gc()` only makes it deterministic. With the two calls replaced by a loop that allocates three million small tuples, both versions crash the same way.\n- One call before the collection hides it: with `g(1)` inserted before `GC.gc()`, both versions print `g(1) = 2`. So a program crashes or passes depending on whether a collection happens to run between dropping the module and the first call.\n- It is not specific to named functions. A function without methods (`function f end`), a closure (`y -> y + 1`) and a closure over another function (`let h = abs; y -> h(y) + 1; end`), each created in a module that is then dropped, all fail on 1.10.14 and 1.11.9 and work on 1.12.7. Values of struct types defined in such a module are fine.\n\nThe usual way to get here is test code that evaluates helper definitions into a fresh `Module()` and keeps only a function from it.\n\n## Cause\n\nRead on `release-1.10`; 1.11 has the same structure.\n\n- `jl_new_datatype` gives each callable type (a function, a builtin, a compiler-generated closure) a method table of its own. Only the type's name and the defining module refer to it: [datatype.c#L738-L745](https://github.com/JuliaLang/julia/blob/bca620d14bfa14d1ad06970a6506009a67f1670f/src/datatype.c#L738-L745).\n- The instance of a singleton type, which every named function and every closure without captures is, is allocated by `jl_gc_permobj`: [datatype.c#L330-L337](https://github.com/JuliaLang/julia/blob/bca620d14bfa14d1ad06970a6506009a67f1670f/src/datatype.c#L330-L337). That is permanent memory, created already marked, which the collector neither frees nor scans.\n- Marking an object does not mark its type: [`gc_mark_outrefs`](https://github.com/JuliaLang/julia/blob/bca620d14bfa14d1ad06970a6506009a67f1670f/src/gc.c#L2381-L2400) reads the tag only to find the object's fields.\n\nSo holding `g` keeps neither `typeof(g)` nor its methods alive. Until something else refers to the type (a dispatch cache entry after the first call, for example), the module's binding is the only path to it. Once the module is unreachable, a collection frees the type name, the type, the method table and the methods, and `g` is left with a tag that points into freed memory. The next call builds the argument tuple type from that tag and reads it.\n\nSince #58131 (1.12) all methods live in one global method table, which keeps every function's type reachable. That is why 1.12 and later pass.\n\n## Possible fix for 1.10 and 1.11\n\n#58131 is not something to backport. A small change with the same effect is to root the type name of each callable type when `jl_new_datatype` creates it, in a list that `gc_mark_roots` marks:\n\n```diff\n--- a/src/datatype.c\n+++ b/src/datatype.c\n@@ jl_new_datatype\n             tn->mt = jl_new_method_table(name, module);\n             jl_gc_wb(tn, tn->mt);\n             if (jl_svec_len(parameters) == 0 && !abstract)\n                 tn->mt->offs = 1;\n+            if (jl_global_roots_table != NULL) {   // not during bootstrap\n+                JL_LOCK(&callable_typenames_lock);\n+                if (jl_callable_typenames == NULL)\n+                    jl_callable_typenames = jl_alloc_vec_any(0);\n+                jl_array_ptr_1d_push(jl_callable_typenames, (jl_value_t*)tn);\n+                JL_UNLOCK(&callable_typenames_lock);\n+            }\n--- a/src/gc.c\n+++ b/src/gc.c\n@@ gc_mark_roots\n     gc_try_claim_and_push(mq, jl_global_roots_table, NULL);\n+    gc_try_claim_and_push(mq, jl_callable_typenames, NULL);\n```\n\nThe diff leaves out the two declarations. The whole change is one commit, written on `v1.10.12`: https://github.com/nsiccha/julia/commit/0b148becb0093083ecf69c177ac5c5031eadcfb3\n\n- The type name reaches the type, its instantiations (parametric closures), the method table and the module, so all of them stay alive. A module that defined a function is then never freed, as on 1.12.\n- The list is not serialized. A type held by a system or package image is never freed, so only types created in the running process need it.\n- Adding the type names to `jl_global_roots_table` with `jl_as_global_root` instead also fixes the crash, but that table is also what code generation looks literals up in. With every function type of Base and the standard libraries in it, compiling was 17% slower in my measurements, so I used a separate list.\n\nWith this change, a build of `v1.10.12` prints `g(1) = 2` for the reproducer and for its allocation-loop variant, and the three other cases work. A build of `release-1.10` at `bca620d14bf` with the change passes the same four cases and Julia's `core`, `worlds`, `reflection` and `gc` tests. Both builds also carry other backports.\n\n## Related\n\n- #58131 removes the per-function method tables in 1.12.\n- #48711 is the opposite complaint: anonymous modules with method definitions that are never collected.\n- #56981 (1.10.5) and #52200 (1.10.0-rc1) show the 1.10 trace above, from `jl_lookup_generic_` down to `jl_object_id__cold`, and were closed without a reproducer. I cannot tell whether they had this cause.\n\n```\nJulia Version 1.10.14\nCommit 86ef4a7b91d (2026-11-20 19:17 UTC)\nBuild Info:\n  Official https://julialang.org/ release\nPlatform Info:\n  OS: Linux (x86_64-linux-gnu)\n  CPU: 32 × AMD Ryzen 9 9950X 16-Core Processor\n  WORD_SIZE: 64\n  LIBM: libopenlibm\n  LLVM: libLLVM-15.0.7 (ORCJIT, generic)\nThreads: 1 default, 0 interactive, 1 GC (on 32 virtual cores)\n```\n\n---\n*Written with Claude Code (model Claude Fable 5.2). Claude Code also read the sources and ran everything quoted here; the outputs are pasted from those runs.*\n",
-        "prepared_at": "2026-11-28T02:05:00Z"
-      },
       "fix": {
         "branch": "dogfood",
         "commits": [
@@ -877,15 +862,409 @@
         {
           "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
           "julia": "1.10.15-DEV",
-          "native_build": "Linux x86-64, 6693a416f752",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
           "tests": [
-            "A function, a zero-method function and two closures from a dropped module, each used after full collections",
-            "core",
-            "worlds",
-            "reflection"
+            "A function, a zero-method function and two closures from a dropped module, each used after full collections"
           ],
           "result": "passed",
-          "detail": "All four cases passed. The core, worlds, reflection and gc suites passed in a run of eight suites with 8,451,007 passes and no failure."
+          "detail": "All four cases passed."
+        }
+      ]
+    },
+    {
+      "id": "file-write-errors",
+      "role": "fix",
+      "title": "A write to a file can report a full byte count after a short write, or the wrong error",
+      "summary": "On Julia 1.10, writing to a Base.Filesystem.File returns the requested length even when the system wrote fewer bytes, so output can be cut short without an error. On threads other than the first, a failed write passes the C library's -1 to code that expects a libuv error number, so a full disk is reported as a permission error. The fork retries partial writes and interrupted calls, reports the translated native error, and splits writes too large for the C function's int count.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/57011",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/44535",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/60321",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/62417",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "e35344090900e3c2063d3cd7c8f1dce4744506f3",
+            "title": "Complete File writes or report the translated native error, retrying partial writes and EINTR while keeping the int count ABI",
+            "original": [
+              "e35344090900e3c2063d3cd7c8f1dce4744506f3"
+            ]
+          }
+        ],
+        "why_together": "The single commit changes both sides of one call: jl_fs_write translates errno and retries interrupted and partial writes on every thread, and Base.Filesystem.unsafe_write loops over chunks the int return value can represent, treating a zero-byte write as an I/O error."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "Linux x86-64, e35344090900",
+          "tests": [
+            "File-write regression check: errors on a second thread and short writes",
+            "file",
+            "filesystem",
+            "loading",
+            "precompile",
+            "FileWatching",
+            "LinearAlgebra"
+          ],
+          "result": "passed",
+          "detail": "The regression check passed 10 of 10. Julia's file and filesystem tests passed 1,082 of 1,082, loading, precompile and FileWatching 167,929 of 167,929, and LinearAlgebra 101,940 with 4,457 expected broken. Without the fix, and on official Julia 1.10.13 and 1.13.4, a write to /dev/full from a second thread reports EPERM instead of ENOSPC, and a 61-byte write under a 60-byte file-size limit reports 61 bytes written while the file holds 60."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
+          "tests": [
+            "File-write regression check: errors on a second thread and short writes",
+            "file",
+            "filesystem"
+          ],
+          "result": "passed",
+          "detail": "The regression check passed 16 of 16: short writes on the main thread and on a worker, and complete-or-error writes. Julia's file and filesystem suites passed. Julia's own file, filesystem, iostream, path, threads, cmdlineargs, read, spawn, loading, precompile and gc test groups reported 182,701 passed, 27 broken and none failed in the same run."
+        }
+      ]
+    },
+    {
+      "id": "pkg-pruned-build-queue",
+      "role": "fix",
+      "title": "Pkg can try to build a package it has just pruned from the manifest",
+      "summary": "Julia 1.10's Pkg queues automatic builds before the source projects it downloads reveal dependencies that are only weak, and then prunes those from the manifest. add, develop, update, pin and free can then fail with \"could not find entry with uuid … in manifest\". The fork's Pkg filters the build queue against the final dependency graph and still reports explicit build errors and failed builds of retained packages.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/Pkg.jl/issues/2244",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/Pkg.jl/issues/2623",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "567b4368e083b1633551377e5ec42099399082e7",
+            "title": "Build only packages retained after Pkg source metadata pruning",
+            "original": [
+              "567b4368e083b1633551377e5ec42099399082e7"
+            ]
+          }
+        ],
+        "why_together": "Julia 1.10 bundles a pinned Pkg, so the single commit adds the Pkg change as stdlib/Pkg-pruned-builds.patch and has stdlib/Makefile apply it after extracting the Pkg source, before the system image is built. The change itself belongs to Pkg."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "Linux x86-64, 567b4368e083",
+          "tests": [
+            "Offline Pkg add, develop, update, pin and free with pruned weak dependencies and retained build failures",
+            "LinearAlgebra"
+          ],
+          "result": "passed",
+          "detail": "All 80 assertions of the offline check passed, and LinearAlgebra passed 99,510 with 2,495 expected broken. Without the fix, and on official Julia 1.13.4, develop and update fail with the missing-manifest-entry error."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
+          "tests": [
+            "Offline Pkg add, develop, update, pin and free with pruned weak dependencies and retained build failures"
+          ],
+          "result": "passed",
+          "detail": "All 80 assertions of the offline check passed; only the retained package was built after pruning."
+        }
+      ]
+    },
+    {
+      "id": "gc-safe-file-calls",
+      "role": "fix",
+      "title": "A file call blocked on a slow disk stops every thread once a collection starts",
+      "summary": "Julia 1.10 makes Base's blocking file system calls (open, read, write, stat, readdir, rename, mkdir, unlink, line and fixed-size integer reads, mktemp) outside GC-safe state. A thread blocked in one cannot reach a safepoint, so a stop-the-world collection that starts meanwhile waits for the call, and every other thread waits with it. The fork runs these calls through GC-safe wrappers; line reads refill their buffer in GC-safe state and build the Julia result afterwards.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/49933",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/51574",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/64856",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "f4bdb046520ea3e2cbb61105bda895189fc592a3",
+            "title": "Run Base's blocking file calls in GC-safe state, so a collection need not wait for a call stuck on a slow disk (stat as Julia 1.13 marks it gc_safe)",
+            "original": [
+              "f4bdb046520ea3e2cbb61105bda895189fc592a3"
+            ]
+          },
+          {
+            "sha": "54cdd9301e0b57ce85bfdcfaaf08c663586d9c8b",
+            "title": "Refill line reads and run integer reads and mkstemp in GC-safe state, so a collection need not wait for one stuck on a slow disk",
+            "original": [
+              "54cdd9301e0b57ce85bfdcfaaf08c663586d9c8b"
+            ]
+          }
+        ],
+        "why_together": "The first commit adds exported GC-safe wrappers for the runtime's blocking file functions and routes Base's calls through them. The second covers what the first left blocking: buffered line reads, fixed-size integer reads and mkstemp. The second builds on the first's wrappers. The first is written on top of the file-write fix, whose lines in base/filesystem.jl it also changes, so it applies after that fix."
+      },
+      "depends_on": [
+        "file-write-errors"
+      ],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "Linux x86-64, f4bdb046520e",
+          "tests": [
+            "GC-safe file-call check: wiring, calls blocked on named pipes and a paused sshfs folder, file work under constant collections",
+            "file",
+            "filesystem",
+            "iostream",
+            "path",
+            "read",
+            "spawn",
+            "threads",
+            "loading"
+          ],
+          "result": "passed",
+          "detail": "The check passed 58 of 58. Eight calls blocked on named pipes and five on a paused sshfs folder held up an unrelated thread for 0.00 to 0.01 s while a collection started, against 2.53 s for a plain blocking call and 2.50 to 2.52 s without the fix. A stress run of 1,668 rounds with 25,403 collections found no mismatch. Julia's file, filesystem, iostream, path, read, spawn, threads and loading tests passed."
+        },
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "Linux x86-64, 54cdd9301e0b",
+          "tests": [
+            "The same check extended to line reads, integer reads and mkstemp",
+            "file",
+            "filesystem",
+            "iostream",
+            "path",
+            "threads",
+            "cmdlineargs"
+          ],
+          "result": "passed",
+          "detail": "Every blocked call held up the unrelated thread for 0.00 to 0.01 s, against 2.53 s for the control; without the second commit the eight new cases took 2.50 to 2.51 s. Twelve line lengths from 0 to 300,000 bytes, integer reads and mktemp errors gave the same results as before. A stress run of 284 rounds with 39,963 forced collections found no mismatch, and Julia's file, filesystem, iostream, path, threads and cmdlineargs tests passed."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
+          "tests": [
+            "GC-safe file-call check: calls blocked on named pipes, line reads, integer reads and mkstemp, file work under constant collections",
+            "file",
+            "filesystem",
+            "iostream",
+            "path",
+            "read",
+            "threads"
+          ],
+          "result": "passed",
+          "detail": "The check passed 69 of 69. Twelve calls blocked on named pipes held up an unrelated thread for 0.00 to 0.01 s while a collection started, against 2.52 s for a plain blocking call. The paused-sshfs cases were skipped: the build image has no sshfs, sftp server or /dev/fuse. A stress run of 104 rounds with 62,443 collections found no mismatch. Julia's own file, filesystem, iostream, path, threads, cmdlineargs, read, spawn, loading, precompile and gc test groups reported 182,701 passed, 27 broken and none failed in the same run."
+        }
+      ]
+    },
+    {
+      "id": "track-allocation-dir",
+      "role": "fix",
+      "title": "--track-allocation writes its logs next to source files, including installed packages",
+      "summary": "With --track-allocation, Julia writes each .mem log beside the source file it describes, so a tracked run changes the files of installed packages in a shared depot. The fork adds JULIA_TRACK_ALLOCATION_DIR: when it is set, each log goes under that directory at its source file's absolute path. Issue #52492 asks for this; a port to Julia's master branch is published on the fork as branch track-allocation-dir.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/52492",
+          "relation": "reports"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "22818db3929d18580aa2e58f6ce3316e85f150c4",
+            "title": "Write --track-allocation logs under JULIA_TRACK_ALLOCATION_DIR",
+            "original": [
+              "22818db3929d18580aa2e58f6ce3316e85f150c4"
+            ]
+          }
+        ],
+        "why_together": "The single commit reads the variable at startup and redirects each allocation log under it, creating directories as needed and reporting one it cannot create; a test in cmdlineargs.jl covers it. Without the variable, logs are written where they always were."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "Linux x86-64, 22818db3929d",
+          "tests": [
+            "Allocation-log directory check: no log beside a source file or in an installed package, shared by processes, failures reported",
+            "file",
+            "filesystem",
+            "iostream",
+            "path",
+            "threads",
+            "cmdlineargs",
+            "LinearAlgebra"
+          ],
+          "result": "passed",
+          "detail": "The directory check passed 60 of 60. Julia's file, filesystem, iostream, path, threads and cmdlineargs tests reported 1,895 passed, 23 broken and none failed; LinearAlgebra 108,564 passed, 9,659 broken and none failed. Without the variable the logs land beside the package's sources, as before."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
+          "tests": [
+            "Allocation-log directory check: no log beside a source file or in an installed package, shared by processes, failures reported",
+            "cmdlineargs"
+          ],
+          "result": "passed",
+          "detail": "The directory check passed 60 of 60, and Julia's cmdlineargs suite, which carries the fix's own test, passed."
+        }
+      ]
+    },
+    {
+      "id": "darwin-pool-page-release",
+      "role": "fix",
+      "title": "On macOS, freed memory pages stay in the process's footprint",
+      "summary": "Julia 1.10 gives freed small-object pages back with MADV_FREE, which macOS leaves in the process's physical footprint, so an idle process keeps memory it freed long ago. #63500 marks them MADV_FREE_REUSABLE and reuses them with MADV_FREE_REUSE. The fork backports that to 1.10, which has no resident-bytes counter. Nothing changes on other platforms.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/63500",
+          "relation": "fixes"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "efb843458796be3f0db7afeba1bb90ffdddd82a9",
+            "title": "Backport JuliaLang/julia#63500 to v1.10.12: release Darwin pool pages with MADV_FREE_REUSABLE and mark them MADV_FREE_REUSE before reuse",
+            "original": [
+              "efb843458796be3f0db7afeba1bb90ffdddd82a9"
+            ]
+          }
+        ],
+        "why_together": "The single commit changes only src/gc-pages.c, under _OS_DARWIN_: freeing a page marks it MADV_FREE_REUSABLE, falling back to the existing MADV_FREE path if that call fails, and taking a freed page back marks it MADV_FREE_REUSE."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "macOS aarch64, efb843458796",
+          "tests": [
+            "Freed pool pages released and reused, with ordinary and with concurrent sweeping",
+            "gc",
+            "threads"
+          ],
+          "result": "passed",
+          "detail": "About 1.151 GiB was released per cycle, leaving 22.69 to 23.44 MiB retained, and taking the pages back charged about 1.174 GiB. Without the fix the same cycle retained 1.160 to 1.203 GiB. Julia's gc and threads tests passed with concurrent sweeping."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
+          "tests": [
+            "Freed pool pages released and reused"
+          ],
+          "result": "not-run",
+          "detail": "This merged build ran on Linux x86-64, where the change is compiled out. The native macOS result above covers the fix."
+        }
+      ]
+    },
+    {
+      "id": "aarch64-jit-memory-mappings",
+      "role": "fix",
+      "title": "On AArch64, every JIT-compiled object gets memory mappings of its own",
+      "summary": "On AArch64, Julia 1.10 links JIT code with LLVM 15's JITLink and its default memory manager, which reserves a fresh mapping for each compiled object and rounds each of its segments up to a page, 16 KiB on Apple silicon. A long-running process collects hundreds of thousands of single-page regions. #60915 added a code-model-aware allocator that packs objects into shared blocks; the fork backports it to Julia 1.10 and LLVM 15. On x86-64 Linux, where Julia uses RuntimeDyld, the allocator is compiled but unused.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/60915",
+          "relation": "fixes"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "a59b04b64f3a671437a23a7a8d26f68a52785a70",
+            "title": "Backport the code-model-aware shared-block JITLink allocator (#60915) to Julia 1.10 and LLVM 15",
+            "original": [
+              "a59b04b64f3a671437a23a7a8d26f68a52785a70"
+            ]
+          }
+        ],
+        "why_together": "The single commit adds src/cgmemmgr-jitlink.cpp and makes createJITLinkMemoryManager return it, except under sanitizers, which keep LLVM's allocator."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "d93beab124c850d5f600f290069853e81413f7ca",
+          "julia": "1.10.12",
+          "native_build": "macOS aarch64, a59b04b64f3a",
+          "tests": [
+            "JIT runtime assertions with 4,000 compiled functions",
+            "Physical footprint and 16 KiB mappings after compiling 4,000 functions",
+            "loading",
+            "precompile",
+            "gc",
+            "threads",
+            "core",
+            "worlds",
+            "reflection",
+            "exceptions",
+            "backtrace",
+            "Profile",
+            "LinearAlgebra"
+          ],
+          "result": "passed",
+          "detail": "Compiling 4,000 functions grew the physical footprint by 46.4 MiB instead of 172.6 MiB and added no single-page mappings instead of 8,000, with the same code and GC heap growth. The runtime assertions passed and the test selection reported success. The allocator also applies on AArch64 Linux, where it has not been built or tested yet."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV",
+          "native_build": "Linux x86-64, 1ca90d10fd33",
+          "tests": [
+            "JIT runtime assertions with 4,000 compiled functions",
+            "loading",
+            "precompile",
+            "threads"
+          ],
+          "result": "passed",
+          "detail": "With the allocator compiled in, 4,000 functions compiled and called from four threads, survived a full collection and unwound a 32-frame throw: 6 of 6 passed. On x86-64 Linux, Julia 1.10 links JIT code with RuntimeDyld, so this shows only that the change builds and leaves the runtime intact. The memory result above is from macOS; AArch64 Linux has not been built or tested."
         }
       ]
     }
