@@ -51,6 +51,13 @@ STDLIBS_EXT = Pkg Statistics LibCURL DelimitedFiles Downloads ArgTools Tar Netwo
 
 $(foreach module, $(STDLIBS_EXT), $(eval $(call stdlib-external,$(module),$(shell echo $(module) | tr a-z A-Z))))
 
+# Source Projects can prune weak-only dependencies after Pkg downloaded them.
+# Apply the build-queue repair before installing Pkg or compiling the sysimage.
+$(BUILDDIR)/$(PKG_SRC_DIR)/source-patched: $(BUILDDIR)/$(PKG_SRC_DIR)/source-extracted $(SRCDIR)/Pkg-pruned-builds.patch
+	cd $(BUILDDIR)/$(PKG_SRC_DIR) && patch -p1 -f < $(SRCDIR)/Pkg-pruned-builds.patch
+	echo 1 > $@
+$(BUILDDIR)/$(PKG_SRC_DIR)/build-compiled: $(BUILDDIR)/$(PKG_SRC_DIR)/source-patched
+
 ifneq ($(filter $(STDLIBS),$(STDLIBS_EXT)),)
 $(error ERROR duplicated STDLIBS in list)
 endif

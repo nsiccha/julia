@@ -3202,7 +3202,7 @@ end
                 # In certain cases the path rewritten by `fixup_stdlib_path` may
                 # point to an unreadable directory, make sure we can `stat` the
                 # file before comparing it with `modpath`.
-                isreadable = iszero(@ccall jl_fs_access(stdlib_path::Cstring, 0x04::Cint)::Cint)
+                isreadable = iszero(@ccall jl_fs_access_gcsafe(stdlib_path::Cstring, 0x04::Cint)::Cint)
                 if !(isreadable && samefile(stdlib_path, modpath))
                     @debug "Rejecting cache file $cachefile because it is for file $(includes[1].filename) not file $modpath"
                     return true # cache file was compiled from a different path

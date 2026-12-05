@@ -147,6 +147,45 @@ JL_DLLEXPORT int32_t jl_fstat(uv_os_fd_t fd, char *statbuf)
     return ret;
 }
 
+// GC-safe versions for Base's ccalls (see JL_FS_GCSAFE_BEGIN in
+// julia_internal.h): what Julia 1.13 does with `@ccall gc_safe=true` for stat.
+// The stat buffer is a Julia array the ccall roots; only bytes are copied in.
+JL_FS_GCSAFE_WRAPPER(int32_t, jl_stat_gcsafe, jl_stat,
+                     (const char *path, char *statbuf), (path, statbuf))
+JL_FS_GCSAFE_WRAPPER(int32_t, jl_lstat_gcsafe, jl_lstat,
+                     (const char *path, char *statbuf), (path, statbuf))
+JL_FS_GCSAFE_WRAPPER(int32_t, jl_fstat_gcsafe, jl_fstat,
+                     (uv_os_fd_t fd, char *statbuf), (fd, statbuf))
+
+// The IOStream (ios_t) calls Base makes that can block on a file: open,
+// read, write, flush, close, seek and truncate. The ios_t lives inside the
+// IOStream's rooted `ios` array, its buffers are malloc'd (LLT_ALLOC), and
+// reads land in arrays the ccall roots, so the calls store no Julia object
+// references. jl_readuntil allocates its Julia result, so it cannot be wrapped
+// whole: it reads in GC-safe state itself (below). jl_ios_buffer_n's wrapper
+// follows its definition.
+JL_FS_GCSAFE_WRAPPER(ios_t *, jl_ios_file_gcsafe, ios_file,
+                     (ios_t *s, const char *fname, int rd, int wr, int create, int trunc),
+                     (s, fname, rd, wr, create, trunc))
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_close_gcsafe, ios_close, (ios_t *s), (s))
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_flush_gcsafe, ios_flush, (ios_t *s), (s))
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_trunc_gcsafe, ios_trunc, (ios_t *s, size_t size), (s, size))
+JL_FS_GCSAFE_WRAPPER(int64_t, jl_ios_seek_gcsafe, ios_seek, (ios_t *s, int64_t pos), (s, pos))
+JL_FS_GCSAFE_WRAPPER(int64_t, jl_ios_seek_end_gcsafe, ios_seek_end, (ios_t *s), (s))
+JL_FS_GCSAFE_WRAPPER(int64_t, jl_ios_skip_gcsafe, ios_skip, (ios_t *s, int64_t offs), (s, offs))
+JL_FS_GCSAFE_WRAPPER(int64_t, jl_ios_filesize_gcsafe, ios_filesize, (ios_t *s), (s))
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_eof_blocking_gcsafe, ios_eof_blocking, (ios_t *s), (s))
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_putc_gcsafe, ios_putc, (int c, ios_t *s), (c, s))
+JL_FS_GCSAFE_WRAPPER(size_t, jl_ios_write_gcsafe, ios_write,
+                     (ios_t *s, const char *data, size_t n), (s, data, n))
+JL_FS_GCSAFE_WRAPPER(ssize_t, jl_ios_fillbuf_gcsafe, ios_fillbuf, (ios_t *s), (s))
+JL_FS_GCSAFE_WRAPPER(size_t, jl_ios_readall_gcsafe, ios_readall,
+                     (ios_t *s, char *dest, size_t n), (s, dest, n))
+JL_FS_GCSAFE_WRAPPER(size_t, jl_ios_read_gcsafe, ios_read,
+                     (ios_t *s, char *dest, size_t n), (s, dest, n))
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_getc_gcsafe, ios_getc, (ios_t *s), (s))
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_peekc_gcsafe, ios_peekc, (ios_t *s), (s))
+
 JL_DLLEXPORT unsigned int jl_stat_dev(char *statbuf)
 {
     return ((uv_stat_t*)statbuf)->st_dev;
@@ -284,11 +323,19 @@ JL_DLLEXPORT jl_value_t *jl_readuntil(ios_t *s, uint8_t delim, uint8_t str, uint
         s->bpos += n;
     }
     else {
-        a = jl_alloc_array_1d(jl_array_uint8_type, 80);
+        // The line runs past the buffered bytes, so copying it out refills the
+        // buffer from the file, which can block on a slow disk or a pipe. That
+        // runs in GC-safe state, as Base's other blocking file calls do, into
+        // dest's own inline or malloc'd buffer, never into a Julia object: a
+        // collection may run meanwhile. The Julia result is made after leaving.
         ios_t dest;
         ios_mem(&dest, 0);
-        ios_setbuf(&dest, (char*)a->data, 80, 0);
-        size_t n = ios_copyuntil(&dest, s, delim);
+        size_t n;
+        {
+            JL_FS_GCSAFE_BEGIN;
+            n = ios_copyuntil(&dest, s, delim);
+            JL_FS_GCSAFE_END;
+        }
         if (chomp && n > 0 && dest.buf[n - 1] == delim) {
             n--;
             if (chomp == 2 && n > 0 && dest.buf[n - 1] == '\r') {
@@ -298,20 +345,12 @@ JL_DLLEXPORT jl_value_t *jl_readuntil(ios_t *s, uint8_t delim, uint8_t str, uint
             assert(truncret == 0);
             (void)truncret; // ensure the variable is used to avoid warnings
         }
-        if (dest.buf != a->data) {
-            a = jl_take_buffer(&dest);
-        }
-        else {
-            a->length = n;
-            a->nrows = n;
-            ((char*)a->data)[n] = '\0';
-        }
         if (str) {
-            JL_GC_PUSH1(&a);
-            jl_value_t *st = jl_array_to_string(a);
-            JL_GC_POP();
+            jl_value_t *st = jl_pchar_to_string(dest.buf, n);
+            ios_close(&dest);
             return st;
         }
+        a = jl_take_buffer(&dest);
     }
     return (jl_value_t*)a;
 }
@@ -327,6 +366,15 @@ JL_DLLEXPORT int jl_ios_buffer_n(ios_t *s, const size_t n)
     } while (ret < n);
     return 0;
 }
+// read(::IOStream, ::Type{Int64}) and the other fixed-size integer reads.
+JL_FS_GCSAFE_WRAPPER(int, jl_ios_buffer_n_gcsafe, jl_ios_buffer_n,
+                     (ios_t *s, const size_t n), (s, n))
+
+#ifndef _OS_WINDOWS_
+// mktemp: mkstemp creates the file and writes its name into the template, a
+// String the ccall roots; only bytes are copied in.
+JL_FS_GCSAFE_WRAPPER(int, jl_mkstemp_gcsafe, mkstemp, (char *tmpl), (tmpl))
+#endif
 
 JL_DLLEXPORT uint64_t jl_ios_get_nbyte_int(ios_t *s, const size_t n)
 {

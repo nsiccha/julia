@@ -479,7 +479,7 @@ filesystem's stored case for the path is returned.
 function realpath(path::AbstractString)
     req = Libc.malloc(_sizeof_uv_fs)
     try
-        ret = ccall(:uv_fs_realpath, Cint,
+        ret = ccall(:jl_uv_fs_realpath_gcsafe, Cint,
                     (Ptr{Cvoid}, Ptr{Cvoid}, Cstring, Ptr{Cvoid}),
                     C_NULL, req, path, C_NULL)
         if ret < 0

@@ -1,0 +1,63 @@
+--- a/src/Operations.jl
++++ b/src/Operations.jl
+@@ -1066,6 +1066,15 @@
+ 
+ builddir(source_path::String) = joinpath(source_path, "deps")
+ buildfile(source_path::String) = joinpath(builddir(source_path), "build.jl")
++# Source metadata can prune weak-only dependencies after download_source has
++# recorded them. Automatic builds must follow the resolved graph; explicit
++# build_versions requests keep their strict missing-entry error.
++function build_versions_after_resolve(ctx::Context, uuids::Set{UUID})
++    live = filter(uuid -> Types.is_project_uuid(ctx.env, uuid) ||
++                         haskey(ctx.env.manifest, uuid), uuids)
++    return build_versions(ctx, live)
++end
++
+ function build_versions(ctx::Context, uuids::Set{UUID}; verbose=false)
+     # collect builds for UUIDs with `deps/build.jl` files
+     builds = Tuple{UUID,String,String,VersionNumber}[]
+@@ -1427,7 +1436,7 @@
+ 
+     write_env(ctx.env) # write env before building
+     show_update(ctx.env, ctx.registries; io=ctx.io)
+-    build_versions(ctx, union(new_apply, new_git))
++    build_versions_after_resolve(ctx, union(new_apply, new_git))
+ end
+ 
+ # Input: name, uuid, and path
+@@ -1447,7 +1456,7 @@
+     download_artifacts(ctx.env; platform=platform, julia_version=ctx.julia_version, io=ctx.io)
+     write_env(ctx.env) # write env before building
+     show_update(ctx.env, ctx.registries; io=ctx.io)
+-    build_versions(ctx, union(new_apply, new_git))
++    build_versions_after_resolve(ctx, union(new_apply, new_git))
+ end
+ 
+ # load version constraint
+@@ -1575,7 +1584,7 @@
+     download_artifacts(ctx.env, julia_version=ctx.julia_version, io=ctx.io)
+     write_env(ctx.env; skip_writing_project) # write env before building
+     show_update(ctx.env, ctx.registries; io=ctx.io, hidden_upgrades_info = true)
+-    build_versions(ctx, union(new_apply, new_git))
++    build_versions_after_resolve(ctx, union(new_apply, new_git))
+ end
+ 
+ function update_package_pin!(registries::Vector{Registry.RegistryInstance}, pkg::PackageSpec, entry::Union{Nothing, PackageEntry})
+@@ -1621,7 +1630,7 @@
+     download_artifacts(ctx.env; julia_version=ctx.julia_version, io=ctx.io)
+     write_env(ctx.env) # write env before building
+     show_update(ctx.env, ctx.registries; io=ctx.io)
+-    build_versions(ctx, new)
++    build_versions_after_resolve(ctx, new)
+ end
+ 
+ function update_package_free!(registries::Vector{Registry.RegistryInstance}, pkg::PackageSpec, entry::PackageEntry, err_if_free::Bool)
+@@ -1665,7 +1674,7 @@
+         download_artifacts(ctx.env, io=ctx.io)
+         write_env(ctx.env) # write env before building
+         show_update(ctx.env, ctx.registries; io=ctx.io)
+-        build_versions(ctx, new)
++        build_versions_after_resolve(ctx, new)
+     else
+         foreach(pkg -> manifest_info(ctx.env.manifest, pkg.uuid).pinned = false, pkgs)
+         write_env(ctx.env)
