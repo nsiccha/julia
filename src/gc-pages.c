@@ -116,6 +116,10 @@ NOINLINE jl_gc_pagemeta_t *jl_gc_alloc_page(void) JL_NOTSAFEPOINT
     meta = pop_lf_page_metadata_back(&global_page_pool_freed);
     if (meta != NULL) {
         gc_alloc_map_set(meta->data, GC_PAGE_ALLOCATED);
+#ifdef _OS_DARWIN_
+        // the page was released with `MADV_FREE_REUSABLE` in `jl_gc_free_page`
+        madvise(meta->data, GC_PAGE_SZ, MADV_FREE_REUSE);
+#endif
         goto exit;
     }
 
@@ -177,6 +181,14 @@ void jl_gc_free_page(jl_gc_pagemeta_t *pg) JL_NOTSAFEPOINT
     VirtualFree(p, decommit_size, MEM_DECOMMIT);
 #elif defined(MADV_FREE)
     static int supports_madv_free = 1;
+#ifdef _OS_DARWIN_
+    // MADV_FREE keeps freed pages in the process footprint on Darwin.
+    // Mark them reusable now, and in use again when jl_gc_alloc_page takes them.
+    if (madvise(p, decommit_size, MADV_FREE_REUSABLE) == 0) {
+        msan_unpoison(p, decommit_size);
+        return;
+    }
+#endif
     if (supports_madv_free) {
         if (madvise(p, decommit_size, MADV_FREE) == -1) {
             assert(errno == EINVAL);
