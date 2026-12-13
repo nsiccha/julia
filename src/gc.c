@@ -1617,6 +1617,8 @@ static void gc_sweep_pool(int sweep_full)
 
 static void gc_sweep_perm_alloc(void)
 {
+    if (!jl_gc_walk_images)
+        return;
     uint64_t t0 = jl_hrtime();
     gc_sweep_sysimg();
     gc_time_sysimg_end(t0);
@@ -1624,17 +1626,44 @@ static void gc_sweep_perm_alloc(void)
 
 // mark phase
 
+// Image objects are a third, permanent generation: they are loaded marked, no sweep resets
+// them, and the mark phase does not walk them (JuliaLang/julia#61474). This holds every
+// image object that a non-image object was stored into since it was loaded. They are walked
+// again whenever a full sweep has reset the marks of the other objects.
+arraylist_t image_remset;
+jl_mutex_t image_remset_lock;
+// Set if the compiled code of the system image has the write barrier from before that
+// change, which does not maintain `image_remset`: then a full sweep resets the image
+// objects as well, and the next mark phase walks them. JULIA_KB_GC_WALK_IMAGES=1 asks for
+// this in any process.
+int jl_gc_walk_images = 0;
+// JULIA_KB_GC_CHECK_IMAGES=n: every nth collection checks `image_remset`, and one that is
+// incomplete ends the process.
+static int gc_check_images_every = 0;
+static int gc_check_images_failures = 0;
+
 JL_DLLEXPORT void jl_gc_queue_root(const jl_value_t *ptr)
 {
     jl_ptls_t ptls = jl_current_task->ptls;
     jl_taggedvalue_t *o = jl_astaggedvalue(ptr);
-    // The modification of the `gc_bits` is not atomic but it
-    // should be safe here since GC is not allowed to run here and we only
-    // write GC_OLD to the GC bits outside GC. This could cause
-    // duplicated objects in the remset but that shouldn't be a problem.
-    o->bits.gc = GC_MARKED;
+    // Atomic, so that concurrent barriers on one object neither push it twice
+    // nor lose each other's bits.
+    uintptr_t header = jl_atomic_fetch_and_relaxed((_Atomic(uintptr_t)*)&o->header, ~(uintptr_t)GC_OLD);
+    if (!(header & GC_OLD))
+        return; // already in the remset
     arraylist_push(ptls->heap.remset, (jl_value_t*)ptr);
     ptls->heap.remset_nptr++; // conservative
+    if (__unlikely((header & GC_IN_IMAGE) && !(header & GC_IN_IMAGE_REMSET))) {
+        header = jl_atomic_fetch_or_relaxed((_Atomic(uintptr_t)*)&o->header, GC_IN_IMAGE_REMSET);
+        if (!(header & GC_IN_IMAGE_REMSET)) {
+            JL_LOCK_NOGC(&image_remset_lock);
+            arraylist_push(&image_remset, (void*)ptr);
+            JL_UNLOCK_NOGC(&image_remset_lock);
+            // A WeakRef from an image is on no thread's list yet (JuliaLang/julia#64083).
+            if (jl_typetagis(ptr, jl_weakref_type))
+                small_arraylist_push(&ptls->heap.weak_refs, (void*)ptr);
+        }
+    }
 }
 
 void jl_gc_queue_multiroot(const jl_value_t *parent, const jl_value_t *ptr) JL_NOTSAFEPOINT
@@ -1647,7 +1676,7 @@ void jl_gc_queue_multiroot(const jl_value_t *parent, const jl_value_t *ptr) JL_N
     //if (npointers == 0) // this was checked by the caller
     //    return;
     jl_value_t *ptrf = ((jl_value_t**)ptr)[ly->first_ptr];
-    if (ptrf && (jl_astaggedvalue(ptrf)->bits.gc & 1) == 0) {
+    if (ptrf && jl_gc_wb_must_remember(parent, ptrf)) {
         // this pointer was young, move the barrier back now
         jl_gc_wb_back(parent);
         return;
@@ -1668,7 +1697,7 @@ void jl_gc_queue_multiroot(const jl_value_t *parent, const jl_value_t *ptr) JL_N
             fld = ptrs32[i];
         }
         jl_value_t *ptrf = ((jl_value_t**)ptr)[fld];
-        if (ptrf && (jl_astaggedvalue(ptrf)->bits.gc & 1) == 0) {
+        if (ptrf && jl_gc_wb_must_remember(parent, ptrf)) {
             // this pointer was young, move the barrier back now
             jl_gc_wb_back(parent);
             return;
@@ -2992,6 +3021,75 @@ static void gc_queue_remset(jl_ptls_t ptls, jl_ptls_t ptls2)
     }
 }
 
+static void gc_queue_image_remset(jl_ptls_t ptls)
+{
+    for (size_t i = 0; i < image_remset.len; i++)
+        gc_mark_outrefs(ptls, &ptls->mark_queue, (jl_value_t *)image_remset.items[i], 1);
+}
+
+// Called with everything reachable marked: walk the image object `o` unless it is in the
+// image remset. An object that only this marks is reachable through `o` alone, so the
+// collector would free it: something was stored into `o` without the write barrier.
+void gc_check_image_object(jl_ptls_t ptls, jl_taggedvalue_t *o)
+{
+    jl_value_t *obj = jl_valueof(o);
+    if ((o->header & GC_IN_IMAGE_REMSET) ||
+        (o->header & ~(uintptr_t)15) == (uintptr_t)(0xbabababababababaull & ~15)) // scrubbed on load
+        return;
+    jl_gc_markqueue_t *mq = &ptls->mark_queue;
+    arraylist_t found;
+    arraylist_new(&found, 0);
+    int buffer = 0;
+    if (jl_is_array(obj)) {
+        jl_array_t *a = (jl_array_t*)obj;
+        if (a->flags.how == 1)
+            buffer = !gc_marked(jl_astaggedvalue((char*)a->data - a->offset * a->elsize)->bits.gc);
+    }
+    // `o` itself stays out of the remset, as without this check
+    size_t remset_len = ptls->heap.remset->len, remset_nptr = ptls->heap.remset_nptr;
+    gc_mark_outrefs(ptls, mq, obj, 1);
+    ptls->heap.remset->len = remset_len;
+    ptls->heap.remset_nptr = remset_nptr;
+    while (1) {
+        jl_value_t *child = gc_ptr_queue_pop(mq);
+        if (child == NULL) {
+            jl_gc_chunk_t c = gc_chunkqueue_pop(mq);
+            if (c.cid == GC_empty_chunk)
+                break;
+            gc_mark_chunk(ptls, mq, &c);
+            continue;
+        }
+        arraylist_push(&found, child);
+    }
+    if (buffer || found.len > 0) {
+        gc_check_images_failures++;
+        jl_safe_printf("GC error: image object %p of type ", (void*)obj);
+        jl_static_show(JL_STDERR, jl_typeof(obj));
+        jl_safe_printf(" alone refers to %s", buffer ? "its buffer" : "a ");
+        if (found.len > 0)
+            jl_static_show(JL_STDERR, jl_typeof(found.items[0]));
+        jl_safe_printf(" and is not in the image remset\n");
+        for (size_t i = 0; i < found.len; i++)
+            gc_ptr_queue_push(mq, (jl_value_t*)found.items[i]);
+        gc_mark_loop_serial(ptls);
+    }
+    arraylist_free(&found);
+}
+
+static void gc_check_images(jl_ptls_t ptls)
+{
+    static int collections = 0;
+    if (gc_check_images_every == 0 || jl_gc_walk_images || gc_heap_snapshot_enabled ||
+        collections++ % gc_check_images_every != 0)
+        return;
+    gc_check_image_objects(ptls);
+    if (gc_check_images_failures > 0) {
+        jl_safe_printf("GC error: %d image objects lack a write barrier (JULIA_KB_GC_CHECK_IMAGES)\n",
+                       gc_check_images_failures);
+        abort();
+    }
+}
+
 extern jl_value_t *cmpswap_names JL_GLOBALLY_ROOTED;
 extern jl_task_t *wait_empty JL_GLOBALLY_ROOTED;
 
@@ -3220,6 +3318,10 @@ static int _jl_gc_collect(jl_ptls_t ptls, jl_gc_collection_t collection)
             }
         }
 
+        // 2.4. after a full sweep, mark every image object that refers to other objects
+        if (prev_sweep_full)
+            gc_queue_image_remset(ptls);
+
         // 3. walk roots
         gc_mark_roots(mq);
         if (gc_cblist_root_scanner) {
@@ -3228,6 +3330,7 @@ static int _jl_gc_collect(jl_ptls_t ptls, jl_gc_collection_t collection)
         }
         gc_mark_loop(ptls);
         gc_mark_loop_barrier();
+        gc_check_images(ptls);
         gc_mark_clean_reclaim_sets();
 
         // 4. check for objects to finalize
@@ -3636,6 +3739,8 @@ void jl_gc_init(void)
 {
     JL_MUTEX_INIT(&heapsnapshot_lock, "heapsnapshot_lock");
     JL_MUTEX_INIT(&finalizers_lock, "finalizers_lock");
+    JL_MUTEX_INIT(&image_remset_lock, "image_remset_lock");
+    arraylist_new(&image_remset, 0);
     uv_mutex_init(&gc_cache_lock);
     uv_mutex_init(&gc_perm_lock);
     uv_mutex_init(&gc_threads_lock);
@@ -3685,6 +3790,13 @@ void jl_gc_init(void)
                 max_collect_interval = default_collect_interval;
         }
     }
+
+    const char *walk_images = getenv("JULIA_KB_GC_WALK_IMAGES");
+    if (walk_images != NULL && strcmp(walk_images, "1") == 0)
+        jl_gc_walk_images = 1;
+    const char *check_images = getenv("JULIA_KB_GC_CHECK_IMAGES");
+    if (check_images != NULL && atoi(check_images) > 0)
+        gc_check_images_every = atoi(check_images);
 }
 
 JL_DLLEXPORT void jl_gc_set_max_memory(uint64_t max_mem)

@@ -84,6 +84,7 @@ External links:
 
 #ifndef _OS_WINDOWS_
 #include <dlfcn.h>
+#include <sys/mman.h>
 #endif
 
 #include "valgrind.h"
@@ -587,6 +588,105 @@ JL_DLLEXPORT int jl_running_on_valgrind(void)
     return RUNNING_ON_VALGRIND;
 }
 
+#if defined(_OS_LINUX_) && defined(MADV_HUGEPAGE)
+// How many free 2 MiB blocks the kernel holds, from /proc/buddyinfo: one line per zone,
+// "Node 0, zone   Normal  <free blocks of order 0> <of order 1> ...", in 4 KiB pages.
+// 0 if it cannot be read. The low zones are left out: much of them is reserved.
+static size_t jl_free_huge_blocks(void)
+{
+    FILE *f = fopen("/proc/buddyinfo", "r");
+    if (f == NULL)
+        return 0;
+    size_t n = 0;
+    char line[1024];
+    while (fgets(line, sizeof(line), f) != NULL) {
+        char *p = strstr(line, " Normal ");
+        if (p == NULL)
+            p = strstr(line, " Movable ");
+        if (p == NULL)
+            continue;
+        p = strchr(p + 1, ' ');
+        for (int order = 0; order < 32; order++) {
+            char *end;
+            size_t count = strtoul(p, &end, 10);
+            if (end == p)
+                break;
+            if (order >= 9)
+                n += count << (order - 9);
+            p = end;
+        }
+    }
+    fclose(f);
+    return n;
+}
+
+// Relocation writes to every page of the system image's object section, and in the
+// library's private file mapping each of those writes takes a copy-on-write fault. Move
+// the section's whole 2 MiB blocks into huge pages at the same addresses instead
+// (JuliaLang/julia#63871 does this for package images).
+//
+// Only while the kernel has free 2 MiB blocks: without one, asking for a huge page
+// compacts memory first, and one failed attempt costs as much as tens of MiB of
+// small-page faults. What does not move stays in the file mapping, as before.
+static void jl_sysimg_objects_to_huge_pages(char *start, size_t len)
+{
+    const size_t huge = (size_t)2 << 20;
+    const size_t small = 4096;
+    char *dst = (char*)LLT_ALIGN((uintptr_t)start, huge);
+    if (jl_getpagesize() != small || start + len < dst + huge)
+        return;
+    size_t nblocks = (start + len - dst) / huge;
+    size_t available = jl_free_huge_blocks() / 4 * 3; // others allocate too
+    if (nblocks > available)
+        nblocks = available;
+    if (nblocks == 0)
+        return;
+    size_t reserved = (nblocks + 1) * huge;
+    char *mem = (char*)mmap(NULL, reserved, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (mem == MAP_FAILED)
+        return;
+    char *src = (char*)LLT_ALIGN((uintptr_t)mem, huge);
+    size_t i = 0;
+    if (madvise(src, nblocks * huge, MADV_HUGEPAGE) == 0) {
+        // Taking a free block costs less than copying into it, whatever the speed of the
+        // host, and compacting memory to make one costs many times as much: stop when
+        // the blocks take more than twice the time of the copies. The 20 ms allow for the
+        // process losing its CPU meanwhile.
+        uint64_t taking = 0, copying = 0; // ns
+        for (; i < nblocks; i++) {
+            char *block = src + i * huge;
+            uint64_t t0 = jl_hrtime();
+            *(volatile char*)block = 0;
+            uint64_t t1 = jl_hrtime();
+            unsigned char resident = 0;
+            if (mincore(block + huge - small, small, &resident) != 0 || !(resident & 1))
+                break; // a small page
+            memcpy(block, dst + i * huge, huge);
+            taking += t1 - t0;
+            copying += jl_hrtime() - t1;
+            if (taking > 20000000 + 2 * copying) {
+                i++;
+                break;
+            }
+        }
+    }
+    size_t moved = i * huge;
+    if (moved && mremap(src, moved, moved, MREMAP_MAYMOVE | MREMAP_FIXED, dst) == MAP_FAILED) {
+        // The failed call may have unmapped `dst`, but it left `src` alone.
+        if (mmap(dst, moved, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED)
+            jl_error("System image could not be mapped");
+        memcpy(dst, src, moved);
+        moved = 0;
+    }
+    // Release what was not moved.
+    if (src > mem)
+        munmap(mem, src - mem);
+    munmap(src + moved, mem + reserved - (src + moved));
+}
+#endif
+
+static void jl_restore_system_image_buf(const char *buf, size_t len, uint32_t checksum);
+
 static void jl_load_sysimg_so(void)
 {
     int imaging_mode = jl_generating_output() && !jl_options.incremental;
@@ -601,7 +701,21 @@ static void jl_load_sysimg_so(void)
     jl_dlsym(jl_sysimg_handle, "jl_system_image_data", (void **)&sysimg_data, 1);
     size_t *plen;
     jl_dlsym(jl_sysimg_handle, "jl_system_image_size", (void **)&plen, 1);
-    jl_restore_system_image_data(sysimg_data, *plen);
+    // An image written without the stored checksum still needs it computed.
+    uint32_t *pchecksum;
+    uint32_t checksum;
+    if (jl_dlsym(jl_sysimg_handle, "jl_system_image_checksum", (void **)&pchecksum, 0))
+        checksum = *pchecksum;
+    else {
+        checksum = jl_crc32c(0, sysimg_data, *plen);
+        // The Julia that wrote it also compiled its code with the old write barrier.
+        jl_gc_walk_images = 1;
+    }
+#if defined(_OS_LINUX_) && defined(MADV_HUGEPAGE)
+    // The image starts with the size of its object section (step 1 of the restore).
+    jl_sysimg_objects_to_huge_pages((char*)sysimg_data, *(const uintptr_t*)sysimg_data + sizeof(uintptr_t));
+#endif
+    jl_restore_system_image_buf(sysimg_data, *plen, checksum);
 }
 
 
@@ -1923,7 +2037,7 @@ static void jl_read_arraylist(ios_t *s, arraylist_t *list)
     ios_read(s, (char*)list->items, list_len * sizeof(void*));
 }
 
-void gc_sweep_sysimg(void)
+static inline void foreach_image_object(void (*f)(jl_ptls_t ptls, jl_taggedvalue_t *o), jl_ptls_t ptls)
 {
     size_t nblobs = n_linkage_blobs();
     if (nblobs == 0)
@@ -1952,11 +2066,26 @@ void gc_sweep_sysimg(void)
 
             uintptr_t pos = last_pos + pos_diff;
             last_pos = pos;
-            jl_taggedvalue_t *o = (jl_taggedvalue_t *)(base + pos);
-            o->bits.gc = GC_OLD;
-            assert(o->bits.in_image == 1);
+            f(ptls, (jl_taggedvalue_t *)(base + pos));
         }
     }
+}
+
+static void gc_sweep_image_object(jl_ptls_t ptls, jl_taggedvalue_t *o)
+{
+    (void)ptls;
+    o->bits.gc = GC_OLD;
+    assert(o->bits.in_image);
+}
+
+void gc_sweep_sysimg(void)
+{
+    foreach_image_object(gc_sweep_image_object, NULL);
+}
+
+void gc_check_image_objects(jl_ptls_t ptls)
+{
+    foreach_image_object(gc_check_image_object, ptls);
 }
 
 // jl_write_value and jl_read_value are used for storing Julia objects that are adjuncts to
@@ -3041,7 +3170,11 @@ static void jl_restore_system_image_from_stream_(ios_t *f, jl_image_t *image, jl
         *base = image_base;
 
     s.s = &sysimg;
-    jl_read_reloclist(&s, s.link_ids_gctags, GC_OLD | GC_IN_IMAGE); // gctags
+    // Load the objects marked, so that the collector does not walk them (see `image_remset`
+    // and `jl_gc_walk_images` in gc.c). The non-image objects that are stored into them here
+    // without a write barrier are rooted elsewhere: types in their cache, method instances
+    // in their method's specializations.
+    jl_read_reloclist(&s, s.link_ids_gctags, GC_OLD_MARKED | GC_IN_IMAGE); // gctags
     size_t sizeof_tags = ios_pos(&relocs);
     (void)sizeof_tags;
     jl_read_reloclist(&s, s.link_ids_relocs, 0); // general relocs
@@ -3164,7 +3297,7 @@ static void jl_restore_system_image_from_stream_(ios_t *f, jl_image_t *image, jl
             arraylist_push(&cleanup_list, (void*)obj);
         }
         if (tag == 1)
-            *pfld = (uintptr_t)newobj | GC_OLD | GC_IN_IMAGE;
+            *pfld = (uintptr_t)newobj | GC_OLD_MARKED | GC_IN_IMAGE;
         else
             *pfld = (uintptr_t)newobj;
         assert(!(image_base < (char*)newobj && (char*)newobj <= image_base + sizeof_sysimg));
@@ -3571,15 +3704,19 @@ JL_DLLEXPORT void jl_restore_system_image(const char *fname)
     }
 }
 
-JL_DLLEXPORT void jl_restore_system_image_data(const char *buf, size_t len)
+static void jl_restore_system_image_buf(const char *buf, size_t len, uint32_t checksum)
 {
     ios_t f;
     JL_SIGATOMIC_BEGIN();
     ios_static_buffer(&f, (char*)buf, len);
-    uint32_t checksum = jl_crc32c(0, buf, len);
     jl_restore_system_image_from_stream(&f, &sysimage, checksum);
     ios_close(&f);
     JL_SIGATOMIC_END();
+}
+
+JL_DLLEXPORT void jl_restore_system_image_data(const char *buf, size_t len)
+{
+    jl_restore_system_image_buf(buf, len, jl_crc32c(0, buf, len));
 }
 
 JL_DLLEXPORT jl_value_t *jl_restore_package_image_from_file(const char *fname, jl_array_t *depmods, int completeinfo, const char *pkgname)

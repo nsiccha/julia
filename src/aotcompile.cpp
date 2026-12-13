@@ -1554,6 +1554,12 @@ void jl_dump_native_impl(void *native_code,
         addComdat(new GlobalVariable(sysimgM, len->getType(), true,
                                      GlobalVariable::ExternalLinkage,
                                      len, "jl_system_image_size"), TheTriple);
+        // The image's checksum, so that a start need not read the whole image to
+        // compute it (JuliaLang/julia#61459).
+        Constant *checksum = ConstantInt::get(Type::getInt32Ty(Context), jl_crc32c(0, z->buf, z->size));
+        addComdat(new GlobalVariable(sysimgM, checksum->getType(), true,
+                                     GlobalVariable::ExternalLinkage,
+                                     checksum, "jl_system_image_checksum"), TheTriple);
         // Free z here, since we've copied out everything into data
         // Results in serious memory savings
         ios_close(z);
