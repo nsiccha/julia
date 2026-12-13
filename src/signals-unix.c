@@ -99,10 +99,12 @@ static int is_addr_on_sigstack(jl_ptls_t ptls, void *ptr)
 }
 
 // Modify signal context `_ctx` so that `fptr` will execute when the signal
-// returns. `fptr` will execute on the signal stack, and must not return.
+// returns. `fptr` must not return. It executes on the signal stack, unless
+// `interrupted_stack` is set: then it executes on the interrupted code's own
+// stack, below its red zone, as every such call does since JuliaLang/julia#55623.
 // jl_call_in_ctx is also currently executing on that signal stack,
 // so be careful not to smash it
-JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int sig, void *_ctx)
+JL_NO_ASAN static void jl_call_in_ctx_at(jl_ptls_t ptls, void (*fptr)(void), int sig, void *_ctx, int interrupted_stack)
 {
     // Modifying the ucontext should work but there is concern that
     // sigreturn oriented programming mitigation can work against us
@@ -120,7 +122,7 @@ JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int si
         return;
     }
     uintptr_t rsp = jl_get_rsp_from_ctx(_ctx);
-    if (is_addr_on_sigstack(ptls, (void*)rsp)) {
+    if (interrupted_stack || is_addr_on_sigstack(ptls, (void*)rsp)) {
         rsp = (rsp - 256) & ~(uintptr_t)15; // redzone and re-alignment
     }
     else {
@@ -196,6 +198,12 @@ JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int si
     pthread_sigmask(SIG_UNBLOCK, &sset, NULL);
     fptr();
 #endif
+}
+
+// A throw needs the signal stack: the interrupted stack may be the one that overflowed.
+JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int sig, void *_ctx)
+{
+    jl_call_in_ctx_at(ptls, fptr, sig, _ctx, 0);
 }
 
 static void jl_throw_in_ctx(jl_task_t *ct, jl_value_t *e, int sig, void *sigctx)
@@ -546,7 +554,12 @@ void usr2_handler(int sig, siginfo_t *info, void *ctx)
         }
     }
     else if (request == 3) {
-        jl_call_in_ctx(ct->ptls, jl_exit_thread0_cb, sig, ctx);
+        // Run the exit hooks on the interrupted task's own stack, not on the
+        // signal stack: a hook that switches tasks leaves this task's frames
+        // behind, and the next signal handled on this thread while it runs
+        // another task would overwrite them on the signal stack, so the GC then
+        // walks a corrupt gcstack (JuliaLang/julia#55623 runs every call there).
+        jl_call_in_ctx_at(ct->ptls, jl_exit_thread0_cb, sig, ctx, 1);
     }
     errno = errno_save;
 }
