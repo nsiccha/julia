@@ -237,35 +237,12 @@ JL_DLLEXPORT void jl_raise(int signo)
 #endif
 }
 
-JL_DLLEXPORT void jl_atexit_hook(int exitcode) JL_NOTSAFEPOINT_ENTER
+#ifndef _OS_WINDOWS_
+#include "sigterm.h"
+#endif
+
+void jl_run_exit_hooks(jl_task_t *ct, int exitcode)
 {
-    uv_tty_reset_mode();
-
-    if (jl_atomic_load_relaxed(&jl_all_tls_states) == NULL)
-        return;
-
-    jl_task_t *ct = jl_get_current_task();
-
-    if (ct) {
-        if (exitcode == 0)
-            jl_write_compiler_output();
-        // we are about to start tearing everything down, so lets try not to get
-        // upset by the local mess of things when we run the user's _atexit hooks
-        // this also forces us into a GC-unsafe region without a safepoint
-        jl_task_frame_noreturn(ct);
-    }
-
-    if (ct == NULL && jl_base_module)
-        ct = container_of(jl_adopt_thread(), jl_task_t, gcstack);
-    else if (ct != NULL)
-        jl_gc_safepoint_(ct->ptls);
-
-    jl_print_gc_stats(JL_STDERR);
-    if (jl_options.code_coverage)
-        jl_write_coverage_data(jl_options.output_code_coverage);
-    if (jl_options.malloc_log)
-        jl_write_malloc_log();
-
     if (jl_base_module) {
         jl_value_t *f = jl_get_global(jl_base_module, jl_symbol("_atexit"));
         if (f != NULL) {
@@ -289,6 +266,42 @@ JL_DLLEXPORT void jl_atexit_hook(int exitcode) JL_NOTSAFEPOINT_ENTER
             JL_GC_POP();
         }
     }
+}
+
+JL_DLLEXPORT void jl_atexit_hook(int exitcode) JL_NOTSAFEPOINT_ENTER
+{
+    uv_tty_reset_mode();
+
+    if (jl_atomic_load_relaxed(&jl_all_tls_states) == NULL)
+        return;
+
+    jl_task_t *ct = jl_get_current_task();
+#ifndef _OS_WINDOWS_
+    if (jl_begin_sigterm_exit(ct, exitcode))
+        exitcode = 128;
+#endif
+
+    if (ct) {
+        if (exitcode == 0)
+            jl_write_compiler_output();
+        // we are about to start tearing everything down, so lets try not to get
+        // upset by the local mess of things when we run the user's _atexit hooks
+        // this also forces us into a GC-unsafe region without a safepoint
+        jl_task_frame_noreturn(ct);
+    }
+
+    if (ct == NULL && jl_base_module)
+        ct = container_of(jl_adopt_thread(), jl_task_t, gcstack);
+    else if (ct != NULL)
+        jl_gc_safepoint_(ct->ptls);
+
+    jl_print_gc_stats(JL_STDERR);
+    if (jl_options.code_coverage)
+        jl_write_coverage_data(jl_options.output_code_coverage);
+    if (jl_options.malloc_log)
+        jl_write_malloc_log();
+
+    jl_run_exit_hooks(ct, exitcode);
 
     // replace standard output streams with something that we can still print to
     // after the finalizers from base/stream.jl close the TTY
@@ -353,6 +366,9 @@ JL_DLLEXPORT void jl_atexit_hook(int exitcode) JL_NOTSAFEPOINT_ENTER
     jl_print_timings();
 #endif
     jl_teardown_codegen(); // prints stats
+#ifndef _OS_WINDOWS_
+    jl_finish_sigterm_exit();
+#endif
 }
 
 JL_DLLEXPORT void jl_postoutput_hook(void)

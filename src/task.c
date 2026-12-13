@@ -34,6 +34,9 @@
 #include <inttypes.h>
 #include "julia.h"
 #include "julia_internal.h"
+#ifndef _OS_WINDOWS_
+#include "sigterm.h"
+#endif
 #include "threading.h"
 #include "julia_assert.h"
 
@@ -683,6 +686,16 @@ JL_DLLEXPORT void jl_switch(void) JL_NOTSAFEPOINT_LEAVE JL_NOTSAFEPOINT_ENTER
         jl_sigint_safepoint(ptls);
 
     JL_PROBE_RT_RUN_TASK(ct);
+#ifndef _OS_WINDOWS_
+    // A timer or pending I/O may wake main while the shutdown task
+    // waits. Keep dispatching work instead of returning to user code
+    // (possibly ordinary exit) underneath a live hook. Let holders
+    // of a lock return normally so they can still release it.
+    if (ct == ptls->root_task && ptls->tid == 0 &&
+            jl_atomic_load_acquire(&jl_sigterm_state) == TERM_CLEANUP &&
+            !ptls->finalizers_inhibited && !ptls->defer_signal && !ptls->locks.len)
+        jl_wait_for_sigterm_owner(ct);
+#endif
     jl_gc_unsafe_leave(ptls, gc_state);
 }
 
