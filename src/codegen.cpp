@@ -2823,7 +2823,8 @@ static jl_value_t *jl_ensure_rooted(jl_codectx_t &ctx, jl_value_t *val)
     if (jl_is_globally_rooted(val))
         return val;
     jl_method_t *m = ctx.linfo->def.method;
-    if (jl_is_method(m)) {
+    // The method of an opaque closure can be freed, its code and what that stored cannot
+    if (jl_is_method(m) && !m->is_for_opaque_closure) {
         // the method might have a root for this already; use it if so
         JL_LOCK(&m->writelock);
         if (m->roots) {

@@ -94,8 +94,7 @@ typedef struct _jl_value_t jl_value_t;
 
 struct _jl_taggedvalue_bits {
     uintptr_t gc:2;
-    uintptr_t in_image:1;
-    uintptr_t unused:1;
+    uintptr_t in_image:2; // 0: no, 1: yes, 3: yes and in the image remset
 #ifdef _P64
     uintptr_t tag:60;
 #else
@@ -1016,11 +1015,22 @@ JL_DLLEXPORT void jl_clear_malloc_data(void);
 JL_DLLEXPORT void jl_gc_queue_root(const jl_value_t *root) JL_NOTSAFEPOINT;
 JL_DLLEXPORT void jl_gc_queue_multiroot(const jl_value_t *root, const jl_value_t *stored) JL_NOTSAFEPOINT;
 
+// Whether `parent`, which is old and not in the remset, must enter it because `ptr` was
+// stored into it: if `ptr` is young. But the collector walks an image object only if it is
+// in the image remset, so one that is not yet must enter it unless `ptr` is from an image
+// as well: those are never freed.
+STATIC_INLINE int jl_gc_wb_must_remember(const void *parent, const void *ptr) JL_NOTSAFEPOINT
+{
+    if (__unlikely(jl_astaggedvalue(parent)->bits.in_image == 1))
+        return jl_astaggedvalue(ptr)->bits.in_image == 0;
+    return (jl_astaggedvalue(ptr)->bits.gc & 1) == 0;
+}
+
 STATIC_INLINE void jl_gc_wb(const void *parent, const void *ptr) JL_NOTSAFEPOINT
 {
     // parent and ptr isa jl_value_t*
     if (__unlikely(jl_astaggedvalue(parent)->bits.gc == 3 && // parent is old and not in remset
-                   (jl_astaggedvalue(ptr)->bits.gc & 1) == 0)) // ptr is young
+                   jl_gc_wb_must_remember(parent, ptr)))
         jl_gc_queue_root((jl_value_t*)parent);
 }
 
@@ -1037,7 +1047,7 @@ STATIC_INLINE void jl_gc_multi_wb(const void *parent, const jl_value_t *ptr) JL_
     // ptr is an immutable object
     if (__likely(jl_astaggedvalue(parent)->bits.gc != 3))
         return; // parent is young or in remset
-    if (__likely(jl_astaggedvalue(ptr)->bits.gc == 3))
+    if (__likely(jl_astaggedvalue(ptr)->bits.gc == 3 && jl_astaggedvalue(parent)->bits.in_image != 1))
         return; // ptr is old and not in remset (thus it does not point to young)
     jl_datatype_t *dt = (jl_datatype_t*)jl_typeof(ptr);
     const jl_datatype_layout_t *ly = dt->layout;

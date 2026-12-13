@@ -121,6 +121,7 @@ struct HeapSnapshot {
     size_t num_edges = 0; // For metadata, updated as you add each edge. Needed because edges owned by nodes.
     size_t _gc_root_idx = 1; // node index of the GC roots node
     size_t _gc_finlist_root_idx = 2; // node index of the GC finlist roots node
+    size_t _gc_image_idx = 3; // node index of the [image] node
 };
 
 // global heap snapshot, mutated by garbage collector
@@ -215,6 +216,26 @@ void _add_synthetic_root_entries(HeapSnapshot *snapshot)
         snapshot->_gc_finlist_root_idx // to
     });
     snapshot->num_edges += 1;
+
+    // add a node for the system and package images: the mark phase does not walk their
+    // objects, so those that do appear would otherwise have nothing leading to them
+    snapshot->_gc_image_idx = snapshot->nodes.size();
+    Node gc_image{
+        snapshot->node_types.find_or_create_string_id("synthetic"),
+        snapshot->names.find_or_create_string_id("[image]"), // name
+        snapshot->_gc_image_idx, // id
+        0, // size
+        0, // size_t trace_node_id (unused)
+        0, // int detachedness;  // 0 - unknown,  1 - attached;  2 - detached
+        vector<Edge>() // outgoing edges
+    };
+    snapshot->nodes.push_back(gc_image);
+    snapshot->nodes.front().edges.push_back(Edge{
+        snapshot->edge_types.find_or_create_string_id("internal"),
+        snapshot->names.find_or_create_string_id("[image]"), // edge label
+        snapshot->_gc_image_idx // to
+    });
+    snapshot->num_edges += 1;
 }
 
 // mimicking https://github.com/nodejs/node/blob/5fd7a72e1c4fbaf37d3723c4c81dce35c149dc84/deps/v8/src/profiler/heap-snapshot-generator.cc#L597-L597
@@ -305,6 +326,10 @@ size_t record_node_to_gc_snapshot(jl_value_t *a) JL_NOTSAFEPOINT
 
     if (ios_need_close)
         ios_close(&str_);
+
+    if (jl_astaggedvalue(a)->bits.in_image && !jl_gc_walk_images)
+        _record_gc_just_edge("internal", g_snapshot->nodes[g_snapshot->_gc_image_idx], val.first->second,
+                             g_snapshot->names.find_or_create_string_id("[image]"));
 
     return val.first->second;
 }

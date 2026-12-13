@@ -317,6 +317,7 @@ static inline void memmove_refs(void **dstp, void *const *srcp, size_t n) JL_NOT
 #define GC_OLD    2 // if it is reachable it will be marked as old
 #define GC_OLD_MARKED (GC_OLD | GC_MARKED) // reachable and old
 #define GC_IN_IMAGE 4
+#define GC_IN_IMAGE_REMSET 8 // an image object that is in `image_remset`
 
 // useful constants
 extern JL_DLLIMPORT jl_methtable_t *jl_type_type_mt JL_GLOBALLY_ROOTED;
@@ -354,6 +355,11 @@ void *jl_gc_perm_alloc_nolock(size_t sz, int zero,
 JL_DLLEXPORT void *jl_gc_perm_alloc(size_t sz, int zero,
     unsigned align, unsigned offset) JL_NOTSAFEPOINT;
 void gc_sweep_sysimg(void);
+void gc_check_image_object(jl_ptls_t ptls, jl_taggedvalue_t *o);
+void gc_check_image_objects(jl_ptls_t ptls);
+extern int jl_gc_walk_images;
+extern arraylist_t image_remset;
+extern jl_mutex_t image_remset_lock;
 
 
 // pools are 16376 bytes large (GC_POOL_SZ - GC_PAGE_OFFSET)
@@ -590,6 +596,10 @@ STATIC_INLINE void jl_gc_wb_buf(void *parent, void *bufptr, size_t minsz) JL_NOT
     if (__unlikely(jl_astaggedvalue(parent)->bits.gc & 1)) {
         jl_task_t *ct = jl_current_task;
         gc_setmark_buf(ct->ptls, bufptr, 3, minsz);
+        // Only walking the parent marks its buffer, and an image object is not walked
+        // unless it is in the image remset.
+        if (__unlikely(jl_astaggedvalue(parent)->bits.in_image == 1))
+            jl_gc_wb_back(parent);
     }
 }
 
