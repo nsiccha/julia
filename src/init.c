@@ -738,7 +738,7 @@ static void jl_set_io_wait(int v)
 }
 
 extern jl_mutex_t jl_modules_mutex;
-extern jl_mutex_t precomp_statement_out_lock;
+extern uv_mutex_t precomp_statement_out_lock;
 extern jl_mutex_t newly_inferred_mutex;
 extern jl_mutex_t global_roots_lock;
 
@@ -755,7 +755,7 @@ JL_DLLEXPORT int jl_default_debug_info_kind;
 
 static void init_global_mutexes(void) {
     JL_MUTEX_INIT(&jl_modules_mutex, "jl_modules_mutex");
-    JL_MUTEX_INIT(&precomp_statement_out_lock, "precomp_statement_out_lock");
+    uv_mutex_init(&precomp_statement_out_lock);
     JL_MUTEX_INIT(&newly_inferred_mutex, "newly_inferred_mutex");
     JL_MUTEX_INIT(&global_roots_lock, "global_roots_lock");
     JL_MUTEX_INIT(&jl_codegen_lock, "jl_codegen_lock");
