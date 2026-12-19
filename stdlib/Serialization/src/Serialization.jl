@@ -1493,7 +1493,8 @@ function deserialize(s::AbstractSerializer, t::DataType)
     if isprimitivetype(t)
         return read(s.io, t)
     elseif ismutabletype(t)
-        x = ccall(:jl_new_struct_uninit, Any, (Any,), t)
+        # Register an empty WeakRef with the GC before following possible cycles.
+        x = t === WeakRef ? WeakRef() : ccall(:jl_new_struct_uninit, Any, (Any,), t)
         deserialize_cycle(s, x)
         for i in 1:nf
             tag = Int32(read(s.io, UInt8)::UInt8)

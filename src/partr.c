@@ -381,12 +381,45 @@ static int may_sleep(jl_ptls_t ptls) JL_NOTSAFEPOINT
 
 extern _Atomic(unsigned) _threadedregion;
 
+#ifndef _OS_WINDOWS_
+#include "sigterm.h"
+
+// The listener has no current Julia task, so cannot call jl_wakeup_thread.
+void jl_wake_sigterm(void)
+{
+    jl_fence(); // pair with the sleep-check fence below
+    if (wake_thread(0))
+        jl_wake_libuv();
+}
+
+static int can_exit_on_sigterm(jl_ptls_t ptls)
+{
+    return ptls->tid == 0 && jl_atomic_load_acquire(&jl_sigterm_state) == TERM_READY &&
+        ptls->locks.len == 0 && !ptls->finalizers_inhibited &&
+        !ptls->defer_signal && !ptls->in_finalizer &&
+        !ptls->in_pure_callback && !jl_lock_profile_rd_held();
+}
+#endif
+
 JL_DLLEXPORT jl_task_t *jl_task_get_next(jl_value_t *trypoptask, jl_value_t *q, jl_value_t *checkempty)
 {
     jl_task_t *ct = jl_current_task;
     uint64_t start_cycles = 0;
 
     while (1) {
+#ifndef _OS_WINDOWS_
+        if (can_exit_on_sigterm(ct->ptls)) {
+            jl_atomic_store_relaxed(&ct->ptls->sleep_check_state, not_sleeping);
+            // The waiting task may still own a libuv request, even with
+            // an empty wait queue. Its callback can schedule it during a
+            // hook's own wait. Give Base.exit() a fresh sticky task, using
+            // the usual switch so the original waiter stays intact.
+            jl_function_t *exitfn = jl_get_global(jl_base_module, jl_symbol("exit"));
+            jl_task_t *shutdown = jl_new_task(exitfn, jl_nothing, 0);
+            jl_set_task_tid(shutdown, 0);
+            return shutdown;
+        }
+#endif
         jl_task_t *task = get_next_task(trypoptask, q);
         if (task)
             return task;
@@ -405,6 +438,14 @@ JL_DLLEXPORT jl_task_t *jl_task_get_next(jl_value_t *trypoptask, jl_value_t *q, 
             jl_atomic_store_relaxed(&ptls->sleep_check_state, sleeping);
             jl_fence(); // [^store_buffering_1]
             JL_PROBE_RT_SLEEP_CHECK_SLEEP(ptls);
+#ifndef _OS_WINDOWS_
+            // A request between the first check and publishing sleeping
+            // would otherwise miss both wake_thread and this iteration.
+            if (can_exit_on_sigterm(ptls)) {
+                jl_atomic_store_relaxed(&ptls->sleep_check_state, not_sleeping);
+                continue;
+            }
+#endif
             if (!check_empty(checkempty)) { // uses relaxed loads
                 if (jl_atomic_load_relaxed(&ptls->sleep_check_state) != not_sleeping) {
                     jl_atomic_store_relaxed(&ptls->sleep_check_state, not_sleeping); // let other threads know they don't need to wake us

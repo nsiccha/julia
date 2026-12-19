@@ -57,6 +57,8 @@ bt_context_t *jl_to_bt_context(void *sigctx)
 #endif
 }
 
+#include "sigterm.h"
+
 static int thread0_exit_count = 0;
 static void jl_exit_thread0(int signo, jl_bt_element_t *bt_data, size_t bt_size);
 
@@ -98,10 +100,12 @@ static int is_addr_on_sigstack(jl_ptls_t ptls, void *ptr)
 }
 
 // Modify signal context `_ctx` so that `fptr` will execute when the signal
-// returns. `fptr` will execute on the signal stack, and must not return.
+// returns. `fptr` must not return. It executes on the signal stack, unless
+// `interrupted_stack` is set: then it executes on the interrupted code's own
+// stack, below its red zone, as every such call does since JuliaLang/julia#55623.
 // jl_call_in_ctx is also currently executing on that signal stack,
 // so be careful not to smash it
-JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int sig, void *_ctx)
+JL_NO_ASAN static void jl_call_in_ctx_at(jl_ptls_t ptls, void (*fptr)(void), int sig, void *_ctx, int interrupted_stack)
 {
     // Modifying the ucontext should work but there is concern that
     // sigreturn oriented programming mitigation can work against us
@@ -119,7 +123,7 @@ JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int si
         return;
     }
     uintptr_t rsp = jl_get_rsp_from_ctx(_ctx);
-    if (is_addr_on_sigstack(ptls, (void*)rsp))
+    if (interrupted_stack || is_addr_on_sigstack(ptls, (void*)rsp))
         rsp = (rsp - 256) & ~(uintptr_t)15; // redzone and re-alignment
     else
         rsp = (uintptr_t)ptls->signal_stack + (ptls->signal_stack_size ? ptls->signal_stack_size : sig_stack_size);
@@ -194,6 +198,12 @@ JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int si
     pthread_sigmask(SIG_UNBLOCK, &sset, NULL);
     fptr();
 #endif
+}
+
+// A throw needs the signal stack: the interrupted stack may be the one that overflowed.
+JL_NO_ASAN static void jl_call_in_ctx(jl_ptls_t ptls, void (*fptr)(void), int sig, void *_ctx)
+{
+    jl_call_in_ctx_at(ptls, fptr, sig, _ctx, 0);
 }
 
 static void jl_throw_in_ctx(jl_task_t *ct, jl_value_t *e, int sig, void *sigctx)
@@ -549,7 +559,12 @@ void usr2_handler(int sig, siginfo_t *info, void *ctx)
         }
     }
     else if (request == 3) {
-        jl_call_in_ctx(ct->ptls, jl_exit_thread0_cb, sig, ctx);
+        // Run the exit hooks on the interrupted task's own stack, not on the
+        // signal stack: a hook that switches tasks leaves this task's frames
+        // behind, and the next signal handled on this thread while it runs
+        // another task would overwrite them on the signal stack, so the GC then
+        // walks a corrupt gcstack (JuliaLang/julia#55623 runs every call there).
+        jl_call_in_ctx_at(ct->ptls, jl_exit_thread0_cb, sig, ctx, 1);
     }
     errno = errno_save;
 }
@@ -724,6 +739,166 @@ void trigger_profile_peek(void)
         profile_autostop_time = jl_hrtime() + (profile_peek_duration * 1e9);
 }
 
+// JuliaLang/julia#63307: redirecting thread 0 from arbitrary native
+// code abandons e.g. a malloc or debug-info lock that
+// printing a frame (or an exit hook) immediately needs. Sample as usual,
+// but let every thread resume. Only enter Julia at a synchronous boundary.
+_Atomic(int) jl_sigterm_state = TERM_IDLE;
+static jl_bt_element_t term_bt[JL_MAX_BT_SIZE + 1];
+static size_t term_size;
+static uint64_t term_start;
+static __thread jl_task_t *term_owner; // allow exit(n) from inside an exit hook
+
+// Never flush stdio or take the tty lock on the emergency path.
+static void JL_NORETURN force_sigterm(void)
+{
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, SIGTERM);
+    signal(SIGTERM, SIG_DFL);
+    pthread_sigmask(SIG_UNBLOCK, &set, NULL);
+    raise(SIGTERM);
+    _exit(128 + SIGTERM);
+}
+
+static void wait_until_term_deadline(unsigned seconds)
+{
+    uint64_t deadline = term_start + seconds * UINT64_C(1000000000);
+    uint64_t now;
+    while ((now = jl_hrtime()) < deadline) {
+        uint64_t left = deadline - now;
+        struct timespec delay = {left / 1000000000, left % 1000000000};
+        nanosleep(&delay, NULL);
+    }
+}
+
+// Adapt the fallback in JuliaLang/julia#64425 to 1.10 (no root cancellation).
+// The two seconds are for reaching cleanup, including symbol lookup.
+// This thread stays outside Julia. Adoption, GC, stderr and the hooks
+// themselves can all block. Never time out cleanup that started on time.
+static void *term_watchdog(void *arg)
+{
+    wait_until_term_deadline(7);
+    int state = jl_atomic_load_acquire(&jl_sigterm_state);
+    if (state != TERM_CLEANUP)
+        force_sigterm();
+    return NULL;
+}
+
+static void *term_fallback(void *arg)
+{
+    wait_until_term_deadline(2);
+    int state = TERM_READY;
+    if (!jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_HELPER)) {
+        if (state != TERM_REPORTING || !jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_HELPER))
+            return NULL;
+    }
+    // Thread 0 may still be using libuv or running foreign code. Offer
+    // Julia hooks a chance to flush, but don't tear down a live runtime.
+    if (jl_base_module) {
+        jl_task_t *ct = container_of(jl_adopt_thread(), jl_task_t, gcstack);
+        // Permit the helper to process timer and stream events even if
+        // thread 0 stays busy. It never returns to unthreaded user code.
+        jl_enter_threaded_region();
+        term_owner = ct;
+        jl_run_exit_hooks(ct, 128);
+    }
+    if (state == TERM_READY)
+        jl_safe_printf("\n[%d] signal (%d): main thread busy, fallback shutdown\n", getpid(), SIGTERM);
+    jl_raise(SIGTERM);
+}
+
+static void start_term_thread(void *(*entry)(void *))
+{
+    pthread_t tid;
+    if (pthread_create(&tid, NULL, entry, NULL) != 0)
+        force_sigterm();
+    pthread_detach(tid);
+}
+
+static int request_sigterm(void)
+{
+    int state = TERM_IDLE;
+    if (!jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_SAMPLING)) {
+        // An ordinary exit is already running hooks. Don't start a second
+        // pass, and preserve the signal status when that exit finishes.
+        if (state == TERM_NORMAL && jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_DURING_EXIT))
+            return 0;
+        force_sigterm();
+    }
+    term_start = jl_hrtime();
+    start_term_thread(term_watchdog);
+    return 1;
+}
+
+// A second exit on the same thread must yield, not park the thread
+// that is running the hooks. The owner itself may reenter via exit(n).
+void jl_wait_for_sigterm_owner(jl_task_t *ct)
+{
+    if (term_owner && term_owner != ct) {
+        jl_value_t *wait = jl_get_global(jl_base_module, jl_symbol("wait"));
+        ct->world_age = jl_get_world_counter();
+        for (;;)
+            jl_apply_generic(wait, NULL, 0);
+    }
+}
+
+// Ordinary exit and the scheduler share this claim. Normal recursive exit(n)
+// from a hook must still work. Only the winner consumes the published trace.
+int jl_begin_sigterm_exit(jl_task_t *ct, int exitcode)
+{
+    if (term_owner) {
+        jl_wait_for_sigterm_owner(ct);
+        if (jl_atomic_load_acquire(&jl_sigterm_state) == TERM_HELPER) {
+            jl_run_exit_hooks(ct, exitcode);
+            force_sigterm();
+        }
+        return 0;
+    }
+    int state = TERM_IDLE;
+    if (jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_NORMAL))
+        return 0;
+    // If main is already returning, don't wait for the sampler to suspend
+    // this very thread. It will discard the unfinished sample.
+    if (state == TERM_SAMPLING && jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_CLEANUP)) {
+        term_owner = ct;
+        return 1;
+    }
+    if (state == TERM_READY && jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_REPORTING)) {
+        // rec_backtrace_ctx was given no gcstack: these are purely native
+        // PCs. As in jl_lookup_code_address, allow GC during symbol lookup.
+        int8_t old = ct ? jl_gc_safe_enter(ct->ptls) : 0;
+        jl_safe_printf("\n[%d] signal (%d): %s\n", getpid(), SIGTERM, strsignal(SIGTERM));
+        jl_safe_printf("in expression starting at %s:%d\n", jl_filename, jl_lineno);
+        for (size_t i = 0; i < term_size; i += jl_bt_entry_size(term_bt + i))
+            jl_print_bt_entry_codeloc(term_bt + i);
+        jl_gc_debug_print_status();
+        if (ct)
+            jl_gc_safe_leave(ct->ptls, old);
+        state = TERM_REPORTING;
+        if (jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_CLEANUP)) {
+            term_owner = ct;
+            return 1;
+        }
+    }
+    if (state == TERM_HELPER || state == TERM_REPORTING || state == TERM_CLEANUP) {
+        // A concurrent exit must not tear down the winner's runtime.
+        // Leave the GC free to run while the owner finishes.
+        if (ct)
+            (void)jl_gc_safe_enter(ct->ptls);
+        for (;;)
+            pause();
+    }
+    return 0;
+}
+
+void jl_finish_sigterm_exit(void)
+{
+    int state = jl_atomic_load_acquire(&jl_sigterm_state);
+    if (state == TERM_CLEANUP || state == TERM_DURING_EXIT)
+        jl_raise(SIGTERM);
+}
+
 static void *signal_listener(void *arg)
 {
     static jl_bt_element_t bt_data[JL_MAX_BT_SIZE + 1];
@@ -834,7 +1009,20 @@ static void *signal_listener(void *arg)
             doexit = 0;
         }
 #endif
-        if (doexit) {
+        if (sig == SIGTERM) {
+            // Leave SIGTERM unblocked with its default disposition. A
+            // second signal works even during sampling or blocked output.
+            sigset_t term;
+            sigemptyset(&term);
+            sigaddset(&term, SIGTERM);
+            signal(SIGTERM, SIG_DFL);
+            pthread_sigmask(SIG_UNBLOCK, &term, NULL);
+            if (thread0_exit_count++)
+                force_sigterm();
+            if (!request_sigterm())
+                continue;
+        }
+        else if (doexit) {
             // The exit can get stuck if it happens at an unfortunate spot in thread 0
             // (unavoidable due to its async nature).
             // Try much harder to exit next time, if we get multiple exit requests.
@@ -945,7 +1133,17 @@ static void *signal_listener(void *arg)
 
         // this part is async with the running of the rest of the program
         // and must be thread-safe, but not necessarily signal-handler safe
-        if (doexit) {
+        if (sig == SIGTERM) {
+            // The listener's scratch buffer belongs to the next sample.
+            memcpy(term_bt, bt_data, bt_size * sizeof(bt_data[0]));
+            term_size = bt_size;
+            int state = TERM_SAMPLING;
+            if (jl_atomic_cmpswap(&jl_sigterm_state, &state, TERM_READY)) {
+                jl_wake_sigterm();
+                start_term_thread(term_fallback);
+            }
+        }
+        else if (doexit) {
 //            // this is probably always SI_USER (0x10001 / 65537), so we suppress it
 //            int si_code = 0;
 //#if defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 199309L && !HAVE_KEVENT

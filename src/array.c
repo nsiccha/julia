@@ -1198,8 +1198,8 @@ static NOINLINE ssize_t jl_array_ptr_copy_forward(jl_value_t *owner,
     for (ssize_t i = 0; i < n; i++) {
         void *val = jl_atomic_load_relaxed(src_pa + i);
         jl_atomic_store_release(dest_pa + i, val);
-        // `val` is young or old-unmarked
-        if (val && !(jl_astaggedvalue(val)->bits.gc & GC_MARKED)) {
+        // `val` is young or old-unmarked, or `owner` is from an image and `val` is not
+        if (val && jl_gc_wb_must_remember(owner, val)) {
             jl_gc_queue_root(owner);
             return i;
         }
@@ -1216,8 +1216,8 @@ static NOINLINE ssize_t jl_array_ptr_copy_backward(jl_value_t *owner,
     for (ssize_t i = 0; i < n; i++) {
         void *val = jl_atomic_load_relaxed(src_pa + n - i - 1);
         jl_atomic_store_release(dest_pa + n - i - 1, val);
-        // `val` is young or old-unmarked
-        if (val && !(jl_astaggedvalue(val)->bits.gc & GC_MARKED)) {
+        // `val` is young or old-unmarked, or `owner` is from an image and `val` is not
+        if (val && jl_gc_wb_must_remember(owner, val)) {
             jl_gc_queue_root(owner);
             return i;
         }
@@ -1235,8 +1235,10 @@ JL_DLLEXPORT void jl_array_ptr_copy(jl_array_t *dest, void **dest_p,
     if (__unlikely(jl_astaggedvalue(owner)->bits.gc == GC_OLD_MARKED)) {
         jl_value_t *src_owner = jl_array_owner(src);
         // Source is young or being promoted or might refer to young objects
-        // (i.e. source is not an old object that doesn't have wb triggered)
-        if (jl_astaggedvalue(src_owner)->bits.gc != GC_OLD_MARKED) {
+        // (i.e. source is not an old object that doesn't have wb triggered),
+        // or destination is an image object that is not in the image remset
+        if (jl_astaggedvalue(src_owner)->bits.gc != GC_OLD_MARKED ||
+            jl_astaggedvalue(owner)->bits.in_image == 1) {
             ssize_t done;
             if (dest_p < src_p || dest_p > src_p + n) {
                 done = jl_array_ptr_copy_forward(owner, src_p, dest_p, n);

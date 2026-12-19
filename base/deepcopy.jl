@@ -57,7 +57,8 @@ function deepcopy_internal(@nospecialize(x), stackdict::IdDict)
         if haskey(stackdict, x)
             return stackdict[x]
         end
-        y = ccall(:jl_new_struct_uninit, Any, (Any,), T)
+        # Register an empty WeakRef with the GC before following possible cycles.
+        y = T === WeakRef ? WeakRef() : ccall(:jl_new_struct_uninit, Any, (Any,), T)
         stackdict[x] = y
         for i in 1:nf
             if isdefined(x, i)

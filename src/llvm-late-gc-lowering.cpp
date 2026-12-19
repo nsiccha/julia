@@ -2521,21 +2521,27 @@ bool LateLowerGCFrame::CleanupIR(Function &F, State *S, bool *CFGModified) {
         }
         IRBuilder<> builder(CI);
         builder.SetCurrentDebugLocation(CI->getDebugLoc());
-        auto parBits = builder.CreateAnd(EmitLoadTag(builder, T_size, parent), 3);
-        auto parOldMarked = builder.CreateICmpEQ(parBits, ConstantInt::get(T_size, 3));
+        auto parTag = EmitLoadTag(builder, T_size, parent);
+        auto parBits = builder.CreateAnd(parTag, GC_OLD_MARKED);
+        auto parOldMarked = builder.CreateICmpEQ(parBits, ConstantInt::get(T_size, GC_OLD_MARKED));
         auto mayTrigTerm = SplitBlockAndInsertIfThen(parOldMarked, CI, false);
         builder.SetInsertPoint(mayTrigTerm);
-        Value *anyChldNotMarked = NULL;
+        // `jl_gc_wb_must_remember`, for all children at once: some child lacks a bit
+        // exactly when the AND of their tags lacks it.
+        Value *chldTags = NULL;
         for (unsigned i = 1; i < CI->arg_size(); i++) {
-            Value *child = CI->getArgOperand(i);
-            Value *chldBit = builder.CreateAnd(EmitLoadTag(builder, T_size, child), 1);
-            Value *chldNotMarked = builder.CreateICmpEQ(chldBit, ConstantInt::get(T_size, 0));
-            anyChldNotMarked = anyChldNotMarked ? builder.CreateOr(anyChldNotMarked, chldNotMarked) : chldNotMarked;
+            Value *chldTag = EmitLoadTag(builder, T_size, CI->getArgOperand(i));
+            chldTags = chldTags ? builder.CreateAnd(chldTags, chldTag) : chldTag;
         }
-        assert(anyChldNotMarked); // handled by all_of test above
+        assert(chldTags); // handled by all_of test above
+        auto parImage = builder.CreateAnd(parTag, GC_IN_IMAGE | GC_IN_IMAGE_REMSET);
+        auto parNotRemembered = builder.CreateICmpEQ(parImage, ConstantInt::get(T_size, GC_IN_IMAGE));
+        auto wantedBit = builder.CreateSelect(parNotRemembered, ConstantInt::get(T_size, GC_IN_IMAGE),
+                                              ConstantInt::get(T_size, GC_MARKED));
+        auto mustRemember = builder.CreateICmpEQ(builder.CreateAnd(chldTags, wantedBit), ConstantInt::get(T_size, 0));
         MDBuilder MDB(parent->getContext());
         SmallVector<uint32_t, 2> Weights{1, 9};
-        auto trigTerm = SplitBlockAndInsertIfThen(anyChldNotMarked, mayTrigTerm, false,
+        auto trigTerm = SplitBlockAndInsertIfThen(mustRemember, mayTrigTerm, false,
                                                   MDB.createBranchWeights(Weights));
         builder.SetInsertPoint(trigTerm);
         if (CI->getCalledOperand() == write_barrier_func) {

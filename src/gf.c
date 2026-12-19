@@ -2331,38 +2331,109 @@ jl_code_instance_t *jl_method_compiled(jl_method_instance_t *mi, size_t world)
     return NULL;
 }
 
-jl_mutex_t precomp_statement_out_lock;
+extern JL_DLLEXPORT int jl_fs_write(uv_os_fd_t handle, const char *data, size_t len,
+                                    int64_t offset) JL_NOTSAFEPOINT;
+
+uv_mutex_t precomp_statement_out_lock;
 
 static void record_precompile_statement(jl_method_instance_t *mi)
 {
     static ios_t f_precompile;
-    static JL_STREAM* s_precompile = NULL;
-    jl_method_t *def = mi->def.method;
-    if (jl_options.trace_compile == NULL)
+    static _Atomic(int) f_precompile_open = 0;
+    const char *t = jl_options.trace_compile;
+    if (t == NULL)
         return;
+    jl_method_t *def = mi->def.method;
     if (!jl_is_method(def))
         return;
 
-    JL_LOCK(&precomp_statement_out_lock);
-    if (s_precompile == NULL) {
-        const char *t = jl_options.trace_compile;
-        if (!strncmp(t, "stderr", 6)) {
-            s_precompile = JL_STDERR;
+    int to_stderr = !strncmp(t, "stderr", 6);
+    int has_stmt = !jl_has_free_typevars(mi->specTypes);
+    if (!has_stmt && (to_stderr || jl_atomic_load_acquire(&f_precompile_open)))
+        return;
+
+    // Format into a local memory buffer before taking the lock or entering
+    // GC-safe state, so mi->specTypes is never touched in GC-safe state and
+    // jl_static_show does no disk I/O.
+    ios_t buf;
+    if (has_stmt) {
+        ios_mem(&buf, 0);
+        ios_write(&buf, "precompile(", 11);
+        jl_static_show((JL_STREAM*)&buf, mi->specTypes);
+        ios_write(&buf, ")\n", 2);
+    }
+
+    jl_task_t *ct = jl_current_task;
+    jl_ptls_t ptls = ct->ptls;
+
+    if (to_stderr) {
+        JL_STREAM *s = JL_STDERR;
+        int on_worker = jl_atomic_load_relaxed(&ct->tid) != 0;
+        int blocking_fd = (on_worker ||
+                           s == NULL ||
+                           s == (JL_STREAM*)STDERR_FILENO ||
+                           s->type == UV_FILE);
+        if (blocking_fd) {
+            uv_os_fd_t fd = (on_worker ||
+                             s == NULL ||
+                             s == (JL_STREAM*)STDERR_FILENO)
+                ? UV_STDERR_FD : ((jl_uv_file_t*)s)->file;
+            JL_SIGATOMIC_BEGIN();
+            int8_t gc_state = jl_gc_safe_enter(ptls);
+            uv_mutex_lock(&precomp_statement_out_lock);
+#ifdef _OS_WINDOWS_
+            jl_fs_write(fd, buf.buf, (size_t)buf.size, -1);
+#else
+            size_t written = 0;
+            while (written < (size_t)buf.size) {
+                int nw = jl_fs_write(fd, buf.buf + written, (size_t)buf.size - written, -1);
+                if (nw <= 0)
+                    break;
+                written += (size_t)nw;
+            }
+#endif
+            uv_mutex_unlock(&precomp_statement_out_lock);
+            jl_gc_safe_leave(ptls, gc_state);
+            ios_close(&buf);
+            JL_SIGATOMIC_END();
         }
         else {
-            if (ios_file(&f_precompile, t, 1, 1, 1, 1) == NULL)
-                jl_errorf("cannot open precompile statement file \"%s\" for writing", t);
-            s_precompile = (JL_STREAM*) &f_precompile;
+            // Thread 0 writing to a libuv TTY/pipe stream uses non-blocking
+            // uv_write under JL_UV_LOCK, which must stay in GC-unsafe state.
+            JL_SIGATOMIC_BEGIN();
+            jl_uv_puts(s, buf.buf, (size_t)buf.size);
+            ios_close(&buf);
+            JL_SIGATOMIC_END();
         }
+        return;
     }
-    if (!jl_has_free_typevars(mi->specTypes)) {
-        jl_printf(s_precompile, "precompile(");
-        jl_static_show(s_precompile, mi->specTypes);
-        jl_printf(s_precompile, ")\n");
-        if (s_precompile != JL_STDERR)
-            ios_flush(&f_precompile);
+
+    // Open, write and flush in GC-safe state under an OS mutex so neither a
+    // slow disk write nor another thread waiting on this lock can stall GC or
+    // spin a CPU. Signals stay deferred across the region because ios_file
+    // sets io_wait and JL_SIGATOMIC_END can throw InterruptException.
+    int open_failed = 0;
+    JL_SIGATOMIC_BEGIN();
+    int8_t gc_state = jl_gc_safe_enter(ptls);
+    uv_mutex_lock(&precomp_statement_out_lock);
+    if (!jl_atomic_load_relaxed(&f_precompile_open)) {
+        if (ios_file(&f_precompile, t, 1, 1, 1, 1) == NULL)
+            open_failed = 1;
+        else
+            jl_atomic_store_release(&f_precompile_open, 1);
     }
-    JL_UNLOCK(&precomp_statement_out_lock);
+    if (!open_failed && has_stmt) {
+        ios_write(&f_precompile, buf.buf, (size_t)buf.size);
+        ios_flush(&f_precompile);
+    }
+    uv_mutex_unlock(&precomp_statement_out_lock);
+    jl_gc_safe_leave(ptls, gc_state);
+    if (has_stmt)
+        ios_close(&buf);
+    JL_SIGATOMIC_END();
+
+    if (open_failed)
+        jl_errorf("cannot open precompile statement file \"%s\" for writing", t);
 }
 
 jl_method_instance_t *jl_normalize_to_compilable_mi(jl_method_instance_t *mi JL_PROPAGATES_ROOT);

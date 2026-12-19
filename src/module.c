@@ -409,6 +409,7 @@ static jl_binding_t *jl_resolve_owner(jl_binding_t *b/*optional*/, jl_module_t *
             // concurrent import
             return owner;
         }
+        jl_gc_wb(b, b2);
         if (b2->deprecated) {
             b->deprecated = 1; // we will warn about this below, but we might want to warn at the use sites too
             if (m != jl_main_module && m != jl_base_module &&
@@ -583,6 +584,7 @@ static void module_import_(jl_module_t *to, jl_module_t *from, jl_sym_t *asname,
         }
         jl_binding_t *ownerto = NULL;
         if (jl_atomic_cmpswap(&bto->owner, &ownerto, b)) {
+            jl_gc_wb(bto, b);
             bto->imported |= (explici != 0);
             bto->deprecated |= b->deprecated; // we already warned about this above, but we might want to warn at the use sites too
         }

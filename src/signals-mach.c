@@ -169,8 +169,11 @@ typedef arm_exception_state64_t host_exception_state_t;
 #define HOST_EXCEPTION_STATE_COUNT ARM_EXCEPTION_STATE64_COUNT
 #endif
 
-static void jl_call_in_state(jl_ptls_t ptls2, host_thread_state_t *state,
-                             void (*fptr)(void))
+// `fptr` runs on the signal stack, unless `interrupted_stack` is set: then it
+// runs on the interrupted code's own stack, below its red zone, as every such
+// call does since JuliaLang/julia#55623.
+static void jl_call_in_state_at(jl_ptls_t ptls2, host_thread_state_t *state,
+                                void (*fptr)(void), int interrupted_stack)
 {
 #ifdef _CPU_X86_64_
     uintptr_t rsp = state->__rsp;
@@ -179,7 +182,7 @@ static void jl_call_in_state(jl_ptls_t ptls2, host_thread_state_t *state,
 #else
 #error "julia: throw-in-context not supported on this platform"
 #endif
-    if (ptls2 == NULL || is_addr_on_sigstack(ptls2, (void*)rsp)) {
+    if (interrupted_stack || ptls2 == NULL || is_addr_on_sigstack(ptls2, (void*)rsp)) {
         rsp = (rsp - 256) & ~(uintptr_t)15; // redzone and re-alignment
     }
     else {
@@ -199,6 +202,13 @@ static void jl_call_in_state(jl_ptls_t ptls2, host_thread_state_t *state,
 #else
 #error "julia: throw-in-context not supported on this platform"
 #endif
+}
+
+// A throw needs the signal stack: the interrupted stack may be the one that overflowed.
+static void jl_call_in_state(jl_ptls_t ptls2, host_thread_state_t *state,
+                             void (*fptr)(void))
+{
+    jl_call_in_state_at(ptls2, state, fptr, 0);
 }
 
 #ifdef _CPU_X86_64_
@@ -492,7 +502,10 @@ static void jl_exit_thread0(int signo, jl_bt_element_t *bt_data, size_t bt_size)
 #else
 #error Fill in first integer argument here
 #endif
-    jl_call_in_state(ptls2, &state, (void (*)(void))&jl_exit_thread0_cb);
+    // Run the exit hooks on the interrupted task's own stack, not on the signal
+    // stack, where a task switch in a hook would leave this task's frames for
+    // the next signal on this thread to overwrite (JuliaLang/julia#55623).
+    jl_call_in_state_at(ptls2, &state, (void (*)(void))&jl_exit_thread0_cb, 1);
     unsigned int count = MACH_THREAD_STATE_COUNT;
     ret = thread_set_state(thread, MACH_THREAD_STATE, (thread_state_t)&state, count);
     HANDLE_MACH_ERROR("thread_set_state", ret);
