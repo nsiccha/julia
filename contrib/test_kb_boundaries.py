@@ -25,7 +25,8 @@ def run(argv, **kwargs):
 def check_gc(source, scratch, expect_old):
     text = (source / "src/gc.c").read_text()
     start = text.index('    const char *max_interval_mb = getenv("JULIA_KB_GC_MAX_INTERVAL_MB");')
-    block = text[start:text.index("\n}\n", start)]
+    end = "\n    }\n"
+    block = text[start:text.index(end, start) + len(end)]
     harness = r'''
 #include <ctype.h>
 #include <errno.h>
