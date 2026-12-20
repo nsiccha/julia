@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/julia",
     "ref": "dogfood",
-    "sha": "1ca90d10fd333df45c227fb27e76eab3deaaecc4"
+    "sha": "abe897e87115327b6c17c82168d83ff9e95ed852"
   },
   "upstream": {
     "repo": "JuliaLang/julia",
     "ref": "release-1.10",
     "sha": "bca620d14bfa14d1ad06970a6506009a67f1670f"
   },
-  "prepared_at": "2026-12-05T03:52:42+00:00",
+  "prepared_at": "2026-12-20T11:43:48+00:00",
   "problems": [
     {
       "id": "union-split-dispatch",
@@ -71,6 +71,16 @@
           ],
           "result": "passed",
           "detail": "The dispatch regression selected the expected method, and the two compiler inlining test sets passed 28 of 28."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Julia #52644 and compiler inlining"
+          ],
+          "result": "passed",
+          "detail": "The dispatch probe selected the correct method and 28 inlining assertions passed."
         }
       ]
     },
@@ -153,6 +163,24 @@
           ],
           "result": "passed",
           "detail": "The 2×2 single-index case returned the expected eigenvalue with the prebuilt OpenBLAS artifact. This build of the repaired source used the official build image's compilers, which include Fortran, so it does not exercise the GCC 7 case without Fortran that the 2 December repair changes; the Makefile checks above cover that case."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "tests": [
+            "contrib/test_kb_boundaries.py"
+          ],
+          "result": "passed",
+          "detail": "At abe897e87115 all four simulated compiler combinations passed. Native GCC 7 was not tested."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "LAPACK #826"
+          ],
+          "result": "passed",
+          "detail": "The regression probe passed with the prebuilt library."
         }
       ]
     },
@@ -207,6 +235,16 @@
           ],
           "result": "passed",
           "detail": "The waiting exit hook completed during signal-driven shutdown, and the atexit tests passed 68 of 68."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Julia #51849 and atexit"
+          ],
+          "result": "passed",
+          "detail": "The shutdown probe passed, along with all 68 atexit assertions."
         }
       ]
     },
@@ -257,6 +295,16 @@
           ],
           "result": "passed",
           "detail": "The interrupted reader took the locks in the expected order, and the read and spawn suites passed. Julia's own file, filesystem, iostream, path, threads, cmdlineargs, read, spawn, loading, precompile and gc test groups reported 182,701 passed, 27 broken and none failed in the same run."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Interrupted stream read"
+          ],
+          "result": "passed",
+          "detail": "The lock-order probe completed without deadlock."
         }
       ]
     },
@@ -309,6 +357,16 @@
           ],
           "result": "passed",
           "detail": "All three cases passed. Two checkouts compiled with 2.99 s of overlap, one source used from two environments compiled once, and two sources in one environment kept separate cache files. Julia's loading and precompile suites passed."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Concurrent compilation from separate checkouts"
+          ],
+          "result": "passed",
+          "detail": "Two source trees compiled concurrently. A shared tree compiled only once, and distinct trees kept separate caches."
         }
       ]
     },
@@ -367,6 +425,16 @@
           ],
           "result": "passed",
           "detail": "All 10 checks passed, covering a concurrent rebuild, an edited dependency, a disappeared image and retention without file locking. Julia's loading and precompile suites passed."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Cache image lifetime"
+          ],
+          "result": "passed",
+          "detail": "Ten assertions passed for concurrent builds, dependency edits, retries and retention without locking."
         }
       ]
     },
@@ -417,6 +485,16 @@
           ],
           "result": "passed",
           "detail": "At 428 frames, a throw took 212.7 µs as shipped and 899.1 µs with the 128-entry default."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Deep throw at 428 stack entries"
+          ],
+          "result": "passed",
+          "detail": "In this run a throw took 78.7 µs with the shipped cache and 543.6 µs after resetting it to 128 entries."
         }
       ]
     },
@@ -467,6 +545,16 @@
           ],
           "result": "passed",
           "detail": "Linux preserved the requested read length on both sides of the signed 32-bit boundary. The macOS result above covers the cap itself."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Linux stream reads"
+          ],
+          "result": "passed",
+          "detail": "All four lengths passed through unchanged on Linux. Only a macOS run exercises the cap."
         }
       ]
     },
@@ -517,6 +605,16 @@
           ],
           "result": "passed",
           "detail": "Each caller kept its own callee in all six runs."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Invoke targets from source and package images"
+          ],
+          "result": "passed",
+          "detail": "Each caller retained its own callee in all six runs."
         }
       ]
     },
@@ -567,6 +665,16 @@
           ],
           "result": "passed",
           "detail": "The worker finished 0.73 s after a lock held for 0.5 s and left no watcher running."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Contended pidfile"
+          ],
+          "result": "passed",
+          "detail": "The process finished after acquiring the lock with no watcher left running."
         }
       ]
     },
@@ -626,6 +734,16 @@
           ],
           "result": "passed",
           "detail": "All three static-parameter checks passed. The opaque_closure suite was not part of this week's selection; it passed on the previous tip, and no change since touches opaque closures."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Opaque closure static parameters"
+          ],
+          "result": "passed",
+          "detail": "All three cases passed for type assertions, captured values and explicit argument types."
         }
       ]
     },
@@ -655,11 +773,16 @@
             "sha": "42f3a30a4974db095f606a20d67a0d650f540353",
             "title": "Reject negative GC interval caps before unsigned conversion",
             "original": [
-              "42f3a30a4974db095f606a20d67a0d650f540353"
+              "42f3a30a4974db095f606a20d67a0d650f540353",
+              "2a5f4ff14bbb3869e2174aff90f5983f2245b4b1"
             ]
           }
         ],
-        "why_together": "The commit clamps the interval at its maximum and allows a process to lower the cap to fit its available memory. Julia 1.11 uses different heuristics. The follow-up rejects lexical negatives before unsigned conversion, including values that would wrap to a small positive integer."
+        "why_together": "The commit clamps the interval at its maximum and allows a process to lower the cap to fit its available memory. Julia 1.11 uses different heuristics. The follow-up rejects lexical negatives before unsigned conversion, including values that would wrap to a small positive integer. The two negative-input commits have the same patch. Apply it once. The two additional originals cover the boundary test and its extraction fix.",
+        "originals": [
+          "6356e99f02d99472e573b28305ec9de82924fd8c",
+          "abe897e87115327b6c17c82168d83ff9e95ed852"
+        ]
       },
       "depends_on": [],
       "requires": [],
@@ -693,6 +816,25 @@
           ],
           "result": "passed",
           "detail": "The large-heap case completed with ten collections, none full. The cap, floor and invalid-value checks passed, as did the gc suite. The invalid-value check uses a non-numeric value; a negative value, which the 2 December repair rejects, was not run on this native build, and the extracted-C cases above cover it."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "tests": [
+            "contrib/test_kb_boundaries.py"
+          ],
+          "result": "passed",
+          "detail": "At abe897e87115 the isolated parser passed 64 cases. The probe stops at the end of the cap block, before the unrelated image settings."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "GC interval and negative input checks",
+            "gc"
+          ],
+          "result": "passed",
+          "detail": "All three negative values triggered warnings and retained the stock interval, including the wraparound case with leading whitespace. The large-heap case took 10 collections."
         }
       ]
     },
@@ -743,6 +885,16 @@
           ],
           "result": "not-run",
           "detail": "This merged build ran on x86-64, where the check does not apply. The native AArch64 result above covers the fix."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "JIT unwind-table terminator"
+          ],
+          "result": "not-run",
+          "detail": "Only the Linux AArch64 JITLink backend exercises this case."
         }
       ]
     },
@@ -799,6 +951,16 @@
           ],
           "result": "passed",
           "detail": "In 20,000 trials on four threads no match saw a published pattern without its JIT code, and there were no missed matches or errors. The regex suite was not part of this week's selection; it passed on the previous tip, and no change since touches regular expressions."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "First use on four threads"
+          ],
+          "result": "passed",
+          "detail": "20,000 trials had no unfinished patterns, missed matches or errors."
         }
       ]
     },
@@ -868,6 +1030,16 @@
           ],
           "result": "passed",
           "detail": "All four cases passed."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Callable types after a module is dropped"
+          ],
+          "result": "passed",
+          "detail": "All four cases survived collection, including a zero-method function and a parametric closure."
         }
       ]
     },
@@ -938,6 +1110,16 @@
           ],
           "result": "passed",
           "detail": "The regression check passed 16 of 16: short writes on the main thread and on a worker, and complete-or-error writes. Julia's file and filesystem suites passed. Julia's own file, filesystem, iostream, path, threads, cmdlineargs, read, spawn, loading, precompile and gc test groups reported 182,701 passed, 27 broken and none failed in the same run."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Short writes and write errors"
+          ],
+          "result": "passed",
+          "detail": "All 16 assertions passed across the main thread and a worker."
         }
       ]
     },
@@ -993,6 +1175,16 @@
           ],
           "result": "passed",
           "detail": "All 80 assertions of the offline check passed; only the retained package was built after pruning."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Automatic builds after pruning"
+          ],
+          "result": "passed",
+          "detail": "All 80 offline assertions passed. Only retained packages were built."
         }
       ]
     },
@@ -1090,6 +1282,16 @@
           ],
           "result": "passed",
           "detail": "The check passed 69 of 69. Twelve calls blocked on named pipes held up an unrelated thread for 0.00 to 0.01 s while a collection started, against 2.52 s for a plain blocking call. The paused-sshfs cases were skipped: the build image has no sshfs, sftp server or /dev/fuse. A stress run of 104 rounds with 62,443 collections found no mismatch. Julia's own file, filesystem, iostream, path, threads, cmdlineargs, read, spawn, loading, precompile and gc test groups reported 182,701 passed, 27 broken and none failed in the same run."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Blocked file calls and concurrent collections"
+          ],
+          "result": "passed",
+          "detail": "All 69 assertions passed. Across 420 stress rounds and 74,834 collections there were no mismatches. Paused SSHFS checks were skipped because the image lacked SSHFS, SFTP or FUSE support."
         }
       ]
     },
@@ -1148,6 +1350,16 @@
           ],
           "result": "passed",
           "detail": "The directory check passed 60 of 60, and Julia's cmdlineargs suite, which carries the fix's own test, passed."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Allocation log directory"
+          ],
+          "result": "passed",
+          "detail": "All 60 assertions passed for redirected logs, shared use and failure reporting."
         }
       ]
     },
@@ -1200,6 +1412,16 @@
           ],
           "result": "not-run",
           "detail": "This merged build ran on Linux x86-64, where the change is compiled out. The native macOS result above covers the fix."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Pool page release"
+          ],
+          "result": "not-run",
+          "detail": "This change is compiled out on Linux."
         }
       ]
     },
@@ -1265,6 +1487,320 @@
           ],
           "result": "passed",
           "detail": "With the allocator compiled in, 4,000 functions compiled and called from four threads, survived a full collection and unwound a 32-frame throw: 6 of 6 passed. On x86-64 Linux, Julia 1.10 links JIT code with RuntimeDyld, so this shows only that the change builds and leaves the runtime intact. The memory result above is from macOS; AArch64 Linux has not been built or tested."
+        },
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "JIT runtime with 4,000 compiled functions"
+          ],
+          "result": "passed",
+          "detail": "All six runtime assertions passed. Linux x86-64 uses RuntimeDyld, so this run does not exercise JITLink memory allocation."
+        }
+      ]
+    },
+    {
+      "id": "exit-hook-stack",
+      "role": "fix",
+      "title": "A signal can overwrite the stack of a suspended exit hook",
+      "summary": "An exit hook that switches tasks leaves live frames on the signal stack. A later signal can overwrite them and crash the collector. Run the exit callback on the interrupted task’s stack, retaining the signal stack for exceptions such as stack overflow.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/55623",
+          "relation": "fixes"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/64000",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "f34517a8d4a6eceb3aaad3d6f347a89cd5316059",
+            "title": "Run the exit hooks of an exit signal on the interrupted task's own stack, not the signal stack, so a hook that switches tasks keeps its frames (JuliaLang/julia#55623)",
+            "original": [
+              "f34517a8d4a6eceb3aaad3d6f347a89cd5316059",
+              "9663a9ff56b35c25eddb3bdbc1c4d420447ccd5c",
+              "9c957142f83685651673984f24a4ed692a02d11b"
+            ]
+          }
+        ],
+        "why_together": "Apply one of the three platform copies. On release-1.10 after #64000, add interrupted_stack || to the existing stack-selection condition in signals-unix.c and signals-mach.c. Keep the release’s per-thread size, null-stack check in is_addr_on_sigstack and reserved space. The resolved hunks are in 64241cd18. The separate SIGTERM handoff does not replace this path for other exit signals."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Exit hooks under concurrent GC",
+            "atexit",
+            "threads"
+          ],
+          "result": "passed",
+          "detail": "All eight runs completed under collection, with 24 assertions passing. SIGTERM uses the new handoff here, so this combined run cannot isolate the interrupted-stack change. Darwin was not tested."
+        }
+      ]
+    },
+    {
+      "id": "exit-hook-wait-queue",
+      "role": "fix",
+      "title": "An exit hook cannot resume a task still waiting on a timer",
+      "summary": "When shutdown interrupts a waiting task, a pipe write in an exit hook can try to schedule a task that is already queued. Detach the task from its old wait queue before running hooks.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/55235",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/55440",
+          "relation": "fixes"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/62620",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "76698193730ac599a5101e7ea1b84cb07d0315f7",
+            "title": "Detach the interrupted task from its wait queue before running exit hooks (JuliaLang/julia#55440)",
+            "original": [
+              "76698193730ac599a5101e7ea1b84cb07d0315f7",
+              "e4e65f0941ac7fc0addb789cc6d422ab941161ca",
+              "15463818ecedb9047f468fc5274a5be8aa099194"
+            ]
+          }
+        ],
+        "why_together": "One copy of the Base._atexit change suffices. It is independent of stack selection and applies to ordinary exit as well."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Exit-hook timer and pipe regression",
+            "atexit"
+          ],
+          "result": "passed",
+          "detail": "Five assertions passed across timer interruption, pipe writes and detachment during ordinary exit."
+        }
+      ]
+    },
+    {
+      "id": "sigterm-native-locks",
+      "role": "fix",
+      "title": "SIGTERM can hang before running exit hooks",
+      "summary": "Stopping a thread inside native code can strand a lock needed to print the backtrace or run hooks. Resume after sampling and let the main thread take over at a scheduler boundary or synchronous exit. A timed fallback handles a busy main thread.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/63307",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/63988",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/64425",
+          "relation": "related"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/65118",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "95865ccb00298ff1e62d0dad53732f74215ccdc2",
+            "title": "Handle SIGTERM on the main thread at a scheduler boundary or synchronous exit, running exit hooks on a fresh task",
+            "original": [
+              "95865ccb00298ff1e62d0dad53732f74215ccdc2",
+              "042cdd923c4bfe658f38bdba77493277abd6d2e1",
+              "a0c39187899970d1ec30435b75f1a9ccca7ba0cd"
+            ]
+          }
+        ],
+        "why_together": "Apply one copy. Signal delivery, scheduler wakeup and hook ownership share a state machine so main and fallback cannot run the same cleanup twice. This is not the full cancellation proposal in #64425."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "SIGTERM handoff and timeout",
+            "atexit",
+            "spawn",
+            "threads"
+          ],
+          "result": "passed",
+          "detail": "All 59 assertions passed in ten scenarios covering main-thread and fallback paths, repeated signals and ordinary shutdown."
+        }
+      ]
+    },
+    {
+      "id": "image-start",
+      "role": "fix",
+      "title": "Startup and collection scan an entire system image",
+      "summary": "Julia 1.10 rereads the image for its checksum, touches its objects at startup and walks them during collection. Trust the stored checksum for newly built images, compute it for older images, use huge pages where available and track writes to marked image objects instead of rescanning all of them.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/50166",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/61459",
+          "relation": "fixes"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/61474",
+          "relation": "fixes"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "e7ca7c76e52c658a0d123742b82a4566b647e8aa",
+            "title": "Start from a system image without reading, copying or marking all of it: a stored checksum (JuliaLang/julia#61459), huge pages for its objects and an image remembered set (JuliaLang/julia#61474)",
+            "original": [
+              "e7ca7c76e52c658a0d123742b82a4566b647e8aa",
+              "56e7caa61c64a5c046fff244503fb5418e5fb6c5"
+            ]
+          }
+        ],
+        "why_together": "Apply one Linux copy and rebuild the image. The GC interval change supplies patch context. Callable-type roots are required for correctness: constants stored by compiled code without a write barrier must stay live. The marking, write barriers and remembered set change together."
+      },
+      "depends_on": [
+        "gc-large-heap-interval",
+        "callable-type-lifetime"
+      ],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Image checksum, marks and write barriers",
+            "gc",
+            "loading",
+            "precompile"
+          ],
+          "result": "passed",
+          "detail": "The stored checksum matched the image and the build IDs. All 196 assertions on image objects passed across four configurations. The process reported zero huge pages. AArch64 was not tested."
+        }
+      ]
+    },
+    {
+      "id": "trace-compile-gc",
+      "role": "fix",
+      "title": "A blocked trace write can stall garbage collection on every thread",
+      "summary": "Julia 1.10 writes --trace-compile output while the collector waits for the writer. Format the line in memory first, then open, write and flush in GC-safe state under a blocking mutex.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/65700",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/65708",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "ad8b7733cf80e242d80ea8d3ae9f2669d2322731",
+            "title": "Make --trace-compile file and stderr writes GC-safe under an OS mutex after formatting into an in-memory buffer",
+            "original": [
+              "ad8b7733cf80e242d80ea8d3ae9f2669d2322731"
+            ]
+          }
+        ],
+        "why_together": "The file and stderr paths use the same locking and GC protocol. This change targets --trace-compile in Julia 1.10."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "Blocked trace writers and replay",
+            "cmdlineargs",
+            "threads"
+          ],
+          "result": "passed",
+          "detail": "All 130 assertions passed. The longest collection took 0.018 s with two blocked writers and 1.997 s in the blocking control. Redirected stderr, open failure and replay were checked. The optional strace delay test did not run."
+        }
+      ]
+    },
+    {
+      "id": "weakref-registration",
+      "role": "fix",
+      "title": "Copied and deserialized weak references can point to collected objects",
+      "summary": "Deepcopy and deserialization can create an unregistered WeakRef. The collector then fails to clear it when its target dies. Register an empty reference before restoring its fields.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/62597",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/62657",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "fc8f696d71a25f8af7c55a5aeaaf4e674976bc33",
+            "title": "Register WeakRef with the collector during deepcopy and deserialization (JuliaLang/julia#62597)",
+            "original": [
+              "fc8f696d71a25f8af7c55a5aeaaf4e674976bc33"
+            ]
+          }
+        ],
+        "why_together": "Both constructors need the same registration step before restoring cycles. Julia PR #62657 addresses deepcopy. The fork also handles deserialization. WeakKeyDict finalizers and entry counts are outside this fix."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.51",
+          "native_build": "Linux x86-64, 71d3e15dd5e3",
+          "tests": [
+            "WeakRef collection, copies and round trips",
+            "copy",
+            "Serialization",
+            "gc"
+          ],
+          "result": "passed",
+          "detail": "All 80 assertions passed for live and collected targets, cycles, shared references and repeated copies."
         }
       ]
     }
