@@ -879,3 +879,49 @@ struct Vec56937 x::NTuple{8, VecElement{Int}} end
 
 x56937 = Ref(Vec56937(ntuple(_->VecElement(1),8)))
 @test x56937[].x[1] == VecElement{Int}(1) # shouldn't crash
+
+# The selector byte of an inline Union field has the alias class of the object
+# that holds it: heap data here, never the stack (#54599, #58470).
+@test foo54599() !== nothing
+
+mutable struct Wrapper58470
+    x::Union{Nothing,Int}
+end
+
+function findsomething58470(dict, inds)
+    default = Wrapper58470(nothing)
+    for i in inds
+        x = get(dict, i, default).x
+        if !isnothing(x)
+            return x
+        end
+    end
+    return nothing
+end
+
+let io = IOBuffer()
+    code_llvm(io, findsomething58470, Tuple{Dict{Int64, Wrapper58470}, Vector{Int}}, dump_module=true, raw=true, optimize=false)
+    str = String(take!(io))
+    @test !occursin("jtbaa_unionselbyte", str)
+end
+
+# Boxing `cols` on one branch copies the whole struct into new heap memory. The
+# next check then reads the selector byte of `n` from that copy.
+struct UnionSelBox
+    code::String
+    element::Any
+    n::Union{Nothing,Int}
+    bounds::Any
+end
+@noinline unionselbox_no() = throw(ArgumentError("invalid"))
+function unionselbox(x, rows, cols)
+    given = rows === (:) ? cols : rows
+    given isa UnionSelBox && given.element === Int && given.n === nothing &&
+        given.bounds !== nothing && first(given.bounds) == last(given.bounds) &&
+        first(given.bounds) > 0 || unionselbox_no()
+    return (first(given.bounds), rows === (:))
+end
+let k = UnionSelBox("k", Int, nothing, (2, 2))
+    @test Base.invokelatest(unionselbox, 1, :, k) === (2, true)
+    @test Base.invokelatest(unionselbox, 1, k, :) === (2, false)
+end
