@@ -1058,3 +1058,13 @@ const ref52843 = Ref{Int}()
 @test !Core.Compiler.is_foldable(Base.infer_effects(func52843))
 let; Base.Experimental.@force_compile; func52843(); end
 @test ref52843[] == 1
+
+# issue #61590
+@test !Core.Compiler.is_consistent(Base.infer_effects(getproperty, (Core.TypeName, Symbol)))
+@test !Core.Compiler.is_consistent(Base.infer_effects(getfield, (Core.TypeName, Symbol)))
+# the same reads through a type argument, whose type is mutation-free
+@test !Core.Compiler.is_consistent(Base.infer_effects(T -> T.name.constfields, (DataType,)))
+@test !Core.Compiler.is_consistent(Base.infer_effects(T -> T.layout, (DataType,)))
+# queries that read those pointers stay foldable
+@test Core.Compiler.is_foldable(Base.infer_effects(Base.isconst, (DataType, Int)))
+@test Core.Compiler.is_foldable(Base.infer_effects(Base.isfieldatomic, (DataType, Int)))
