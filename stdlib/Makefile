@@ -55,6 +55,15 @@ ifneq ($(filter $(STDLIBS),$(STDLIBS_EXT)),)
 $(error ERROR duplicated STDLIBS in list)
 endif
 
+# Pkg checks a package out of its shared clone cache through that cache's index:
+# two installs at once fail with "the index is locked", and an older index makes
+# one fail or leave a file out. The stamp is this patch's own, so it applies
+# with and without the other Pkg patch.
+$(BUILDDIR)/$(PKG_SRC_DIR)/source-patched-checkout-index: $(BUILDDIR)/$(PKG_SRC_DIR)/source-extracted $(SRCDIR)/Pkg-checkout-index.patch
+	cd $(BUILDDIR)/$(PKG_SRC_DIR) && patch -p1 -f < $(SRCDIR)/Pkg-checkout-index.patch
+	echo 1 > $@
+$(BUILDDIR)/$(PKG_SRC_DIR)/build-compiled: $(BUILDDIR)/$(PKG_SRC_DIR)/source-patched-checkout-index
+
 
 # Generate symlinks to all stdlibs at usr/share/julia/stdlib/vX.Y/
 $(foreach module, $(STDLIBS), $(eval $(call symlink_target,$$(JULIAHOME)/stdlib/$(module),$$(build_datarootdir)/julia/stdlib/$$(VERSDIR),$(module))))
