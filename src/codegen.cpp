@@ -9214,6 +9214,13 @@ extern "C" void jl_init_llvm(void)
     if (clopt && clopt->getNumOccurrences() == 0)
         cl::ProvidePositionalOption(clopt, "4", 1);
 
+    // Below debug level 2 no variable locations are emitted, so there is nothing for
+    // the instruction-referencing LiveDebugValues analysis (the x86-64 default) to
+    // track, but it still solves its dataflow problem for every function.
+    clopt = llvmopts.lookup("experimental-debug-variable-locations");
+    if (clopt && clopt->getNumOccurrences() == 0 && jl_options.debug_level < 2)
+        cl::ProvidePositionalOption(clopt, "false", 1);
+
     // we want the opaque-pointers to be opt-in, per LLVMContext, for this release
     // so change the default value back to pre-14.x, without changing the NumOccurrences flag for it
     clopt = llvmopts.lookup("opaque-pointers");
