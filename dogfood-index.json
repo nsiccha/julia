@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/julia",
     "ref": "dogfood",
-    "sha": "abe897e87115327b6c17c82168d83ff9e95ed852"
+    "sha": "d9a2dd26468af2eeadc102d76f4f8f98354ac7e9"
   },
   "upstream": {
     "repo": "JuliaLang/julia",
     "ref": "release-1.10",
     "sha": "bca620d14bfa14d1ad06970a6506009a67f1670f"
   },
-  "prepared_at": "2026-12-20T11:43:48+00:00",
+  "prepared_at": "2026-12-26T04:39:59+00:00",
   "problems": [
     {
       "id": "union-split-dispatch",
@@ -1724,7 +1724,7 @@
         },
         {
           "url": "https://github.com/JuliaLang/julia/pull/65708",
-          "relation": "related"
+          "relation": "fixes"
         }
       ],
       "fix": {
@@ -1738,7 +1738,7 @@
             ]
           }
         ],
-        "why_together": "The file and stderr paths use the same locking and GC protocol. This change targets --trace-compile in Julia 1.10."
+        "why_together": "The file and stderr paths use the same locking and GC protocol. Julia merged #65708 for file output on master. The 1.10 branch still needs the fix, which also covers --trace-compile on stderr."
       },
       "depends_on": [],
       "requires": [],
@@ -1801,6 +1801,200 @@
           ],
           "result": "passed",
           "detail": "All 80 assertions passed for live and collected targets, cycles, shared references and repeated copies."
+        }
+      ]
+    },
+    {
+      "id": "union-selector-alias",
+      "role": "fix",
+      "title": "An inline Union field can take the wrong branch after a struct copy",
+      "summary": "Julia 1.10 can treat the byte that identifies an inline Union value as stack memory even when the object lives on the heap. LLVM can then discard a valid branch or read the wrong value. The fix gives the byte the same alias information as its enclosing object.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/54599",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/58470",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/54604",
+          "relation": "fixes"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/58483",
+          "relation": "fixes"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "6159fe61a37562392dd616b9b428337d086286af",
+            "title": "Label the selector byte of an inline Union field with the alias class of the object that holds it (backport JuliaLang/julia#54604 and #58483)",
+            "original": [
+              "6159fe61a37562392dd616b9b428337d086286af"
+            ]
+          }
+        ],
+        "why_together": "Reads, writes and initialization must agree on the byte’s location. When applying the 1.10.12 commit to release-1.10, append its codegen tests after the existing #58760 tests. Merge aeec68c keeps both groups."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.59",
+          "native_build": "Linux x86-64, d9a2dd26468a",
+          "tests": [
+            "Union values and LLVM alias metadata",
+            "compiler/codegen"
+          ],
+          "result": "passed",
+          "detail": "All 19 checks passed. The branch and boxing examples returned the expected values. The unoptimized LLVM checks covered reads, stores, field updates and construction."
+        }
+      ]
+    },
+    {
+      "id": "relocated-type-pointers",
+      "role": "fix",
+      "title": "A package image can reuse type pointers from the process that built it",
+      "summary": "After a package image loads in a fresh process, an address embedded during compilation can make isconst or isfieldatomic crash. The compiler now reads the relocated field masks and type layout in the current process. Queries with a known type and field can still return a compile-time constant.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/issues/61590",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/61595",
+          "relation": "fixes"
+        },
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/63886",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "280ef51aeca21247bcccc5a8ada9ca561e642ab0",
+            "title": "Never fold a type's relocated pointers (constfields, atomicfields, layout) into compiled code, and keep isconst and isfieldatomic foldable (backport JuliaLang/julia#61595 and part of #63886)",
+            "original": [
+              "280ef51aeca21247bcccc5a8ada9ca561e642ab0"
+            ]
+          }
+        ],
+        "why_together": "The fix covers direct field reads and calls that read those fields. It combines #61595 with the constant-field guard from #63886. On release-1.10, append the new effects tests after the existing intrinsic tests, as in merge aeec68c."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.59",
+          "native_build": "Linux x86-64, d9a2dd26468a",
+          "tests": [
+            "Package image loaded in fresh processes",
+            "compiler/effects",
+            "compiler/inference",
+            "compiler/irpasses"
+          ],
+          "result": "passed",
+          "detail": "All 13 checks passed. Fresh processes read their own field masks and layout. The constant type and field checks still folded to the expected results."
+        }
+      ]
+    },
+    {
+      "id": "debug-variable-locations",
+      "role": "fix",
+      "title": "LLVM spends time tracking variables that Julia leaves out of debug information",
+      "summary": "Below -g2, Julia emits no variable locations. On x86-64, LLVM can still run an expensive analysis for each function. The backport selects the cheaper analysis at those levels and respects explicit LLVM options.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/julia/pull/65037",
+          "relation": "fixes"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "1f5a0bd9f3f0f3209e7171a9df674eee6ad3816e",
+            "title": "Skip the instruction-referencing LiveDebugValues analysis below -g2, where no variable locations are emitted (backport JuliaLang/julia#65037)",
+            "original": [
+              "1f5a0bd9f3f0f3209e7171a9df674eee6ad3816e"
+            ]
+          }
+        ],
+        "why_together": "One compiler initialization change backports Julia #65037. It preserves the default at -g2 and lets JULIA_LLVM_ARGS override the choice."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.59",
+          "native_build": "Linux x86-64, d9a2dd26468a",
+          "tests": [
+            "Debug levels 1 and 2, explicit LLVM options and generated machine code"
+          ],
+          "result": "passed",
+          "detail": "All eight checks passed, including explicit overrides. The test compared the generated assembly at -g1 and the results across both debug levels."
+        }
+      ]
+    },
+    {
+      "id": "pkg-checkout-index",
+      "role": "fix",
+      "title": "Concurrent package installs can lock each other out or omit files",
+      "summary": "Pkg checks out package trees from a shared clone cache. Two installs can contend for its index lock. A stale index can also cause a null object ID error or silently omit a file when a directory becomes a file.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaLang/Pkg.jl/issues/4668",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/Pkg.jl/issues/4842",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/JuliaLang/Pkg.jl/pull/4880",
+          "relation": "fixes"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "e412ddfa26418fcb34687645072a81d420934b0f",
+            "title": "Pkg: check a package out of its shared clone cache without using or writing its index, so simultaneous installs cannot lock each other out and an older index cannot leave files out",
+            "original": [
+              "e412ddfa26418fcb34687645072a81d420934b0f",
+              "985006b601be15a6a4f303a330e3ad17ec832f69"
+            ]
+          }
+        ],
+        "why_together": "Apply either Linux commit once. Pkg #4880 uses an empty baseline to avoid stale comparisons. This patch also disables index updates to prevent lock contention. Its own build stamp lets Julia apply it independently of the build queue fix."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "bca620d14bfa14d1ad06970a6506009a67f1670f",
+          "julia": "1.10.15-DEV.59",
+          "native_build": "Linux x86-64, d9a2dd26468a",
+          "tests": [
+            "Pkg checkout into a fresh directory with bare and non-bare clone caches",
+            "Pkg builds after source pruning"
+          ],
+          "result": "passed",
+          "detail": "All 14 checkout checks passed. Installs worked with no index, with a held lock and when files became directories or directories became files. Existing index bytes were unchanged. All 80 build queue checks also passed."
         }
       ]
     }
